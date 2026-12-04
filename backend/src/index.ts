@@ -1,3 +1,4 @@
+
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -17,41 +18,56 @@ const PORT = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
-
 // Routes
 app.use("/api/ngos", ngoRoutes);
 app.use("/api/children", childrenRoutes);
 app.use("/api/adopter", adopterRoutes);
 app.use("/api/meetings", meetingRoutes);
-app.use("/api/admin",adminRoutes);
+app.use("/api/admin", adminRoutes);
 
-// Connect to DB
-connectDB();
-
-// ----------------- Auto-cancel expired meetings ----------------- //
-// Run immediately on server start
-(async () => {
+// Start server only after database connection
+const startServer = async () => {
   try {
-    const result = await cancelExpiredMeetings();
-    if (result.cancelledCount > 0) {
-      console.log(`[AutoCancel] Cancelled ${result.cancelledCount} expired meetings on startup.`);
-    }
-  } catch (err) {
-    console.error("[AutoCancel] Error on startup:", err);
-  }
-})();
+    // 1. Connect to MongoDB first
+    await connectDB();
 
-// Schedule repeated check every 10 minutes
-setInterval(async () => {
-  try {
-    const result = await cancelExpiredMeetings();
-    if (result.cancelledCount > 0) {
-      console.log(`[AutoCancel] Cancelled ${result.cancelledCount} expired meetings.`);
-    }
-  } catch (err) {
-    console.error("[AutoCancel] Error:", err);
-  }
-}, 10 * 60 * 1000); // 10 minutes
-// ----------------------------------------------------------------- //
+    // 2. Run auto-cancellation once on startup
+    try {
+      const result = await cancelExpiredMeetings();
 
-app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+      if (result.cancelledCount > 0) {
+        console.log(
+          `[AutoCancel] Cancelled ${result.cancelledCount} expired meetings on startup.`
+        );
+      }
+    } catch (err) {
+      console.error("[AutoCancel] Error on startup:", err);
+    }
+
+    // 3. Schedule repeated check every 10 minutes
+    setInterval(async () => {
+      try {
+        const result = await cancelExpiredMeetings();
+
+        if (result.cancelledCount > 0) {
+          console.log(
+            `[AutoCancel] Cancelled ${result.cancelledCount} expired meetings.`
+          );
+        }
+      } catch (err) {
+        console.error("[AutoCancel] Error:", err);
+      }
+    }, 10 * 60 * 1000);
+
+    // 4. Start accepting requests
+    app.listen(PORT, () => {
+      console.log(`Server running on http://localhost:${PORT}`);
+    });
+
+  } catch (error) {
+    console.error("Server startup failed:", error);
+    process.exit(1);
+  }
+};
+
+startServer();
