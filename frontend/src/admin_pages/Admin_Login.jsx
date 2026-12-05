@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import API_URL from "../config/api";
 import { useNavigate } from "react-router-dom";
 import AdminLoginValidator from "../admin_components/AdminLoginValidator";
 import { FiEye, FiEyeOff } from "react-icons/fi";
@@ -23,7 +24,7 @@ const AdminLogin = () => {
     try {
       setLoading(true);
 
-      const res = await fetch("http://localhost:5000/api/admin/login", {
+      const res = await fetch(`${API_URL}/api/admin/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),

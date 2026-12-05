@@ -95,7 +95,6 @@ function PendingRequestDetails_NGO() {
 });
 return;
 
-    return;
   }
 
   try {

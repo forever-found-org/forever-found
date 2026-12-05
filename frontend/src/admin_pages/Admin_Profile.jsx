@@ -1,8 +1,8 @@
-
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import Admin_Nav from "../admin_components/Admin_home/Admin_nav";
+import API_URL from "../config/api";
 
 function Admin_Profile() {
   const navigate = useNavigate();
@@ -36,7 +36,7 @@ function Admin_Profile() {
           return;
         }
 
-        const res = await fetch("http://localhost:5000/api/admin/profile", {
+        const res = await fetch(`${API_URL}/api/admin/profile`, {
           method: "GET",
           headers: {
             Authorization: `Bearer ${token}`,
@@ -107,7 +107,7 @@ function Admin_Profile() {
       const token = localStorage.getItem("adminToken");
 
       const res = await fetch(
-        "http://localhost:5000/api/admin/change-password",
+        `${API_URL}/api/admin/change-password`,
         {
           method: "PATCH",
           headers: {
