@@ -27,12 +27,16 @@ app.get("/health", (req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
-// Routes
-app.use("/api/ngos", ngoRoutes);
-app.use("/api/children", childrenRoutes);
-app.use("/api/adopter", adopterRoutes);
-app.use("/api/meetings", meetingRoutes);
+const ADMIN_ONLY = process.env.ADMIN_ONLY === "true";
 app.use("/api/admin", adminRoutes);
+
+// Routes
+if (!ADMIN_ONLY) {
+  app.use("/api/ngos", ngoRoutes);
+  app.use("/api/children", childrenRoutes);
+  app.use("/api/adopter", adopterRoutes);
+  app.use("/api/meetings", meetingRoutes);
+}
 
 // Start server only after database connection
 const startServer = async () => {

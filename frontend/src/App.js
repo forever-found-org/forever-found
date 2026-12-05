@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route} from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate} from 'react-router-dom';
 
 import Parenting_guide from "./pages/Parenting_guide";
 import SignupNgo from './pages/SignupNgo';
@@ -49,49 +49,53 @@ import AdoptionRequests_Admin from './admin_pages/AdoptionRequests_Admin';
 import AdoptionRequestDetails_Admin from './admin_pages/AdoptionRequestDetails_Admin';
 import Admin_Profile from './admin_pages/Admin_Profile';
 
+const ADMIN_ONLY = process.env.REACT_APP_ADMIN_ONLY === "true";
+
 function App() {
- 
   return (
     <Router>
       <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/about-Forever-Found" element={<About />} />
-      <Route path="/help-Forever-Found" element={<Help />} />
+       {!ADMIN_ONLY && ( <>
+          <Route path="/" element={<Home />} />
+          <Route path="/about-Forever-Found" element={<About />} />
+          <Route path="/help-Forever-Found" element={<Help />} />
 
-      <Route path="/adopter-SignUp" element={<SignUpAdopter />} />
-      <Route path ="/ngo-signup" element={<SignupNgo/>}/>
+          <Route path="/adopter-SignUp" element={<SignUpAdopter />} />
+          <Route path ="/ngo-signup" element={<SignupNgo/>}/>
 
-      <Route path="/ngo-home/:id" element={<Ngo_Home />} />
-      <Route path="/ngo-home/:id/insert-child" element={<InsertChildren />} />
-      <Route path="/ngo-home/:id/view-children" element={<ViewChildren />} />
-      <Route path="/ngo-home/:id/child-details/:childId" element={<ViewChildDetails />} />
-      <Route path="/ngo-home/:id/profile" element={<NgoProfile/>}></Route>
-      <Route path="/ngo-home/:id/profile/edit" element={<EditNgoProfile/>}></Route>
-      <Route path="/ngo-home/:id/adoption-request/:childId" element={<AdoptionConfirmationPage/>}></Route>
-      <Route path="/ngo-home/:id/adoptions" element={<AdoptionHistory_NGO />} />
-      <Route path="/ngo-home/:id/adoption-history-details/:requestId" element={<AdoptionHistoryDetails_NGO />} />
+          <Route path="/ngo-home/:id" element={<Ngo_Home />} />
+          <Route path="/ngo-home/:id/insert-child" element={<InsertChildren />} />
+          <Route path="/ngo-home/:id/view-children" element={<ViewChildren />} />
+          <Route path="/ngo-home/:id/child-details/:childId" element={<ViewChildDetails />} />
+          <Route path="/ngo-home/:id/profile" element={<NgoProfile/>}></Route>
+          <Route path="/ngo-home/:id/profile/edit" element={<EditNgoProfile/>}></Route>
+          <Route path="/ngo-home/:id/adoption-request/:childId" element={<AdoptionConfirmationPage/>}></Route>
+          <Route path="/ngo-home/:id/adoptions" element={<AdoptionHistory_NGO />} />
+          <Route path="/ngo-home/:id/adoption-history-details/:requestId" element={<AdoptionHistoryDetails_NGO />} />
 
-      <Route path="/review-signup-form" element={<FormReviewPage />} />
-      <Route path="/review-signup-form/verify/:userType/:id" element={<VerificationPage />} />
-      <Route path="/review-signup-form/ngo-acknowledgement" element={<NGoAckForm/>}></Route>
-      <Route path="/review-signup-form/adopter-acknowledgement" element={<AdopterAckForm/>}></Route>
-      <Route path="/adoptive-guidelines" element={<AdoptiveGuidelines/>}/>
+          <Route path="/review-signup-form" element={<FormReviewPage />} />
+          <Route path="/review-signup-form/verify/:userType/:id" element={<VerificationPage />} />
+          <Route path="/review-signup-form/ngo-acknowledgement" element={<NGoAckForm/>}></Route>
+          <Route path="/review-signup-form/adopter-acknowledgement" element={<AdopterAckForm/>}></Route>
+          <Route path="/adoptive-guidelines" element={<AdoptiveGuidelines/>}/>
 
-      <Route path="/adopter-home/:id" element={<Adopter_Home />} />
-      <Route path="/adopter-home/:id/details" element={<NgoDetails/>}/>  
-      <Route path="/adopter-home/:id/parenting-guide" element={<Parenting_guide/>}/>   
-      <Route path="/adopter-home/:id/profile" element={<AdopterProfile/>}/>    
-      <Route path="/adopter-home/:id/profile/edit" element={<EditAdopterProfile/>}></Route>
+          <Route path="/adopter-home/:id" element={<Adopter_Home />} />
+          <Route path="/adopter-home/:id/details" element={<NgoDetails/>}/>  
+          <Route path="/adopter-home/:id/parenting-guide" element={<Parenting_guide/>}/>   
+          <Route path="/adopter-home/:id/profile" element={<AdopterProfile/>}/>    
+          <Route path="/adopter-home/:id/profile/edit" element={<EditAdopterProfile/>}></Route>
+          
+          <Route path="/adopter/:adopterId/meetings/:meetingId" element={<ViewMeeting/>}/>
+          <Route path="/adopter/:adopterId/meetings" element={<MeetingHistory/>}></Route>
+          <Route path="/adopter/:adopterId/adoption-history" element={<Adopter_History/>}></Route>
+          <Route path="/adopter/:adopterId/adoption-history/:childId" element={<Adopter_History_Details/>}></Route>
+          <Route path="/ngo-home/:id/pending-requests" element={<PendingRequests_NGO/>}></Route>
+          <Route path="/ngo-home/:id/pending-requests/:meetingId" element={<PendingRequestDetails_NGO/>}></Route>
+          <Route path="/ngo-home/:id/meeting-status" element={<Meeting_Status_NGO/>}></Route>
+          <Route path="/ngo-home/:id/meeting-status-details/:meetingId" element={<Meeting_Status_Details/>}></Route>
+       </>)}
+
       
-      <Route path="/adopter/:adopterId/meetings/:meetingId" element={<ViewMeeting/>}/>
-      <Route path="/adopter/:adopterId/meetings" element={<MeetingHistory/>}></Route>
-      <Route path="/adopter/:adopterId/adoption-history" element={<Adopter_History/>}></Route>
-      <Route path="/adopter/:adopterId/adoption-history/:childId" element={<Adopter_History_Details/>}></Route>
-      <Route path="/ngo-home/:id/pending-requests" element={<PendingRequests_NGO/>}></Route>
-      <Route path="/ngo-home/:id/pending-requests/:meetingId" element={<PendingRequestDetails_NGO/>}></Route>
-      <Route path="/ngo-home/:id/meeting-status" element={<Meeting_Status_NGO/>}></Route>
-      <Route path="/ngo-home/:id/meeting-status-details/:meetingId" element={<Meeting_Status_Details/>}></Route>
-
       <Route path="/admin/login" element={<Admin_Login/>}></Route>
       <Route path="/admin/home" element={<Admin_Home/>}></Route>
 
@@ -114,6 +118,9 @@ function App() {
       <Route path="/admin/adoption-requests/:requestId" element={<AdoptionRequestDetails_Admin/>}></Route>
       
       <Route path="/admin/profile" element={<Admin_Profile />} />
+      {ADMIN_ONLY && (
+        <Route path="*" element={<Navigate to="/admin/login" replace />} />
+      )}
       </Routes>
     </Router>  
   );
