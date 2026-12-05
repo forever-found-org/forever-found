@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { adminFetch } from "../securitymiddlewares/adminFetch";
+import ConfirmDialog from "../admin_components/ConfirmDialog";
 
 const AdopterDetails = () => {
   const { id } = useParams();
@@ -14,6 +15,7 @@ const AdopterDetails = () => {
   const [adoptedChildren, setAdoptedChildren] = useState([]);
   const [blockReason, setBlockReason] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
+  const [confirmAadhaar, setConfirmAadhaar] = useState(false);
 
   /* ---------------- FETCH DATA ---------------- */
   const fetchData = useCallback(async () => {
@@ -48,9 +50,7 @@ const AdopterDetails = () => {
 
   /* ---------- Aadhaar ---------- */
   const fetchAadhaar = async () => {
-    if (!window.confirm("This contains sensitive Aadhaar data. Continue?"))
-      return;
-
+    setConfirmAadhaar(false);
     try {
       const res = await adminFetch(`/api/admin/adopters/${id}/aadhaar`);
       if (!res.ok) throw new Error();
@@ -325,7 +325,7 @@ const AdopterDetails = () => {
            {/* Aadhar */}
           <div className="flex justify-center">
             <button
-              onClick={fetchAadhaar}
+              onClick={() => setConfirmAadhaar(true)}
               className="px-4 py-2 bg-[#5a8f7b] text-white rounded-md"
             >
               View Aadhaar
@@ -429,6 +429,17 @@ const AdopterDetails = () => {
             >
               Close
             </button>
+          </div>
+        </div>
+      )}
+      {confirmAadhaar && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-sm">
+            <p className="mb-4">This contains sensitive Aadhaar data. Continue?</p>
+            <div className="flex justify-end gap-3">
+              <button onClick={() => setConfirmAadhaar(false)} className="px-4 py-1 border rounded">Cancel</button>
+              <button onClick={fetchAadhaar} className="px-4 py-1 bg-teal-700 text-white rounded">Continue</button>
+            </div>
           </div>
         </div>
       )}

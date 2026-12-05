@@ -19,8 +19,8 @@ function ChildrenDetails() {
     const fetchData = async () => {
       try {
         const [childRes, meetingsRes] = await Promise.all([
-          adminFetch(`/api/admin/children/${id}`, { credentials: "include" }),
-          adminFetch(`/api/admin/children/${id}/meetings`, { credentials: "include" }),
+          adminFetch(`/api/admin/children/${id}`),
+          adminFetch(`/api/admin/children/${id}/meetings`),
         ]);
 
         if (!childRes.ok || !meetingsRes.ok) {
@@ -83,7 +83,6 @@ function ChildrenDetails() {
     try {
       const res = await adminFetch(`/api/admin/children/${id}/block`, {
         method: "PATCH",
-        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ blockReason }),
       });
@@ -105,7 +104,6 @@ function ChildrenDetails() {
     try {
       const res = await adminFetch(`/api/admin/children/${id}/unblock`, {
         method: "PATCH",
-        credentials: "include",
       });
 
       if (!res.ok) throw new Error();
@@ -127,7 +125,6 @@ function ChildrenDetails() {
       `/api/admin/children/${id}/review-edit`,
       {
         method: "PATCH",
-        credentials: "include",
       }
     );
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { adminFetch } from "../securitymiddlewares/adminFetch";
+import ConfirmDialog from "../admin_components/ConfirmDialog";
 
 function Adopter_Approval_details() {
   const { id } = useParams();
@@ -14,6 +15,7 @@ function Adopter_Approval_details() {
   /* Aadhaar */
   const [showAadhaar, setShowAadhaar] = useState(false);
   const [aadhaarData, setAadhaarData] = useState(null);
+  const [confirmAadhaar, setConfirmAadhaar] = useState(false);
 
   useEffect(() => {
     fetchAdopter();
@@ -78,9 +80,7 @@ function Adopter_Approval_details() {
 
   /* ---------------- AADHAAR ---------------- */
   const fetchAadhaar = async () => {
-    if (!window.confirm("This contains sensitive Aadhaar data. Continue?"))
-      return;
-
+    setConfirmAadhaar(false);
     try {
       const res = await adminFetch(
         `http://localhost:5000/api/admin/adopters/${id}/aadhaar`
@@ -199,7 +199,7 @@ function Adopter_Approval_details() {
         {/* DOCUMENTS */}
         <Section title="Identity Verification" bg="bg-[#f2f7f4]">
           <button
-            onClick={fetchAadhaar}
+            onClick={() => setConfirmAadhaar(true)}
             className="text-teal-700 underline font-semibold"
           >
             View Aadhaar Details
@@ -263,6 +263,16 @@ function Adopter_Approval_details() {
             </button>
           </div>
         </div>
+      )}
+      {confirmAadhaar && (
+        <ConfirmDialog
+          message="This contains sensitive Aadhaar data. Continue?"
+          onConfirm={() => {
+            setConfirmAadhaar(false);
+            fetchAadhaar();
+          }}
+          onCancel={() => setConfirmAadhaar(false)}
+        />
       )}
     </div>
   );

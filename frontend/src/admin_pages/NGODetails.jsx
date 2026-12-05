@@ -67,7 +67,6 @@ const NGODetails = () => {
 
       const res = await adminFetch(`/api/admin/ngos/${id}/block`, {
         method: "PATCH",
-        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: blockReason }),
       });
@@ -75,7 +74,6 @@ const NGODetails = () => {
       if (!res.ok) throw new Error();
 
       const updated = await adminFetch(`/api/admin/ngos/${id}`, {
-        credentials: "include",
       }).then((r) => r.json());
 
       setNgo(updated);
@@ -94,13 +92,11 @@ const NGODetails = () => {
 
       const res = await adminFetch(`/api/admin/ngos/${id}/unblock`, {
         method: "PATCH",
-        credentials: "include",
       });
 
       if (!res.ok) throw new Error();
 
       const updated = await adminFetch(`/api/admin/ngos/${id}`, {
-        credentials: "include",
       }).then((r) => r.json());
 
       setNgo(updated);
