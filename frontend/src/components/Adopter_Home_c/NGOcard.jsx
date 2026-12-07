@@ -1,8 +1,12 @@
 import { Link } from "react-router-dom";
 
+const PLACEHOLDER =
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><rect width='100%' height='100%' fill='%23eee'/></svg>";
+
+
 function NGOcard({ id, image, name, location }) {
   // Prepend backend URL for images stored in /uploads
-  const imageUrl =image && image.startsWith("http") ? image : "/placeholder-ngo.png";
+  const imageUrl =image && image.startsWith("http") ? image : PLACEHOLDER;
 
   return (
     <Link to={`/adopter-home/${id}/details`}>
@@ -12,6 +16,10 @@ function NGOcard({ id, image, name, location }) {
             className="w-40 h-40 object-cover rounded-md"
             src={imageUrl}
             alt={name}
+            onError={(e) => {
+              e.currentTarget.onerror = null; // avoid an infinite loop
+              e.currentTarget.src = PLACEHOLDER;
+            }}
           />
         </div>
 

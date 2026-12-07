@@ -30,6 +30,9 @@ function NgoDetails() {
   if (error) return <p className="text-center text-red-500">{error}</p>;
   if (!ngoData) return <p className="text-center">No data found.</p>;
 
+  const galleryImages = (ngoData.gallery || [])
+  .filter((item) => typeof item === "string" || item.type === "gallery")
+  .map((item) => (typeof item === "string" ? item : item.url));
 
   return (
     <MainLayout>
@@ -81,16 +84,20 @@ function NgoDetails() {
           <h2 className="text-2xl font-bold mb-4">Gallery & Testimonials</h2>
 
           {/* Gallery */}
-          {ngoData.gallery?.length > 0 ? (
+          {galleryImages.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-              {ngoData.gallery.map((img, idx) =>{
-                const finalUrl = img.startsWith("http")? img: `http://localhost:5000/ngo_gallery/${img}`;
-              return (<img
-                  key={idx}
-                  src={finalUrl}
-                  alt={`Gallery ${idx}`}
-                  className="rounded-xl w-full h-60 object-cover shadow-md"
-                />)
+              {galleryImages.map((img, idx) => {
+                const finalUrl = img.startsWith("http")
+                  ? img
+                  : `http://localhost:5000/ngo_gallery/${img}`;
+                return (
+                  <img
+                    key={idx}
+                    src={finalUrl}
+                    alt={`Gallery ${idx}`}
+                    className="rounded-xl w-full h-60 object-cover shadow-md"
+                  />
+                );
               })}
             </div>
           ) : (

@@ -53,7 +53,7 @@ function NgoFormValidation(NGOData){
     if (!regexPattern.desg_contact.test(NGOData.desg_contact)) 
     errors.desg_contact = "*Use only alphabets and spaces.";
 
-    if (!regexPattern.website.test(NGOData.website)) 
+    if (NGOData.website && !regexPattern.website.test(NGOData.website.trim()))
     errors.website = "*Invalid url";
 
      if (!regexPattern.regnum.test(NGOData.regnum)) 

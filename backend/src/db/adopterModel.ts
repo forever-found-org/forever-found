@@ -17,7 +17,9 @@ const adopterSchema = new mongoose.Schema(
     aadharNumber: { type: String, required: true, unique: true },
     aadharImage: { type: String, default: "" },
     socialId: { type: String, required: false },
-    password: { type: String, required: true },
+    password: { type: String, required: true, minlength: 8 },
+    passwordResetToken: String,
+    passwordResetExpires: Date,
 
     // Medical details
     healthStatus: {
