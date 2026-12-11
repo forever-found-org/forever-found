@@ -1,6 +1,6 @@
 import express from "express";
 import cloudUpload from "../cloudUpload";
-import { registerAdopter,verifyAdopterEmail } from "./adopterControllers";
+import { registerAdopter,verifyAdopterEmail, resendAdopterVerification } from "./adopterControllers";
 import { loginAdopter } from "./adopterControllers"; // import your controller
 import { getAdopterById } from "./adopterControllers";
 import { updateAdopter } from "./adopterControllers";
@@ -18,6 +18,7 @@ router.post( "/signup", cloudUpload.fields([
 
 // EMAIL VERIFICATION
 router.get("/verify-email/:token", verifyAdopterEmail);
+router.post("/resend-verification", resendAdopterVerification);
 
 // PHONE VERIFICATION (OTP)
 //router.post("/verify-phone", verifyAdopterPhone);

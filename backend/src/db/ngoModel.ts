@@ -79,6 +79,11 @@ const ngoSchema = new mongoose.Schema(
       default: null,
       required: false,
     },
+    emailVerificationLastSentAt: {
+      type: Date,
+      default: null,
+      required: false,
+    },
 
     // --- Phone verification ---
     phoneVerified: {

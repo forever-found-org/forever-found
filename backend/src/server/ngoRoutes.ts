@@ -1,6 +1,6 @@
 import express from "express";
 import cloudUpload from "../cloudUpload";
-import { registerNGO,verifyNGOEmail } from "./ngoController";
+import { registerNGO,verifyNGOEmail, resendNGOVerification } from "./ngoController";
 import { getAllNGOs, getNGODetails, validateNgoId, loginNGO,updateNGODetails } from "./ngoController";
 import { submitAdoptionRequest, getNGOAdoptionRequests, getAdoptionRequestById } from "./ngoController";
 
@@ -20,6 +20,7 @@ router.post(
 
 // EMAIL VERIFICATION
 router.get("/verify-email/:token", verifyNGOEmail);
+router.post("/resend-verification", resendNGOVerification);
 
 // Fetch all NGOs for cards page
 router.get("/", getAllNGOs);

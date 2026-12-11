@@ -79,8 +79,13 @@ export const registerNGO = async (req: Request, res: Response) => {
       }
     }
 
-    // ✅ Generate email verification token
-    const emailVerificationToken = crypto.randomBytes(32).toString("hex");
+    // Generate verification token
+    const rawVerificationToken = crypto.randomBytes(32).toString("hex");
+
+    const hashedVerificationToken = crypto
+      .createHash("sha256")
+      .update(rawVerificationToken)
+      .digest("hex");
 
     const ngo = await NGO.create({
       name,
@@ -113,17 +118,37 @@ export const registerNGO = async (req: Request, res: Response) => {
 
       // Email verification fields
       emailVerified: false,
-      emailVerificationToken,
-      emailVerificationExpires: Date.now() + 2 * 60 * 60 * 1000,
+      emailVerificationToken: hashedVerificationToken,
+      emailVerificationExpires: new Date(Date.now() + 2 * 60 * 60 * 1000),
+      emailVerificationLastSentAt: null,
     });
 
     // Send verification email
-    await sendVerificationEmail(
-      email,
-      emailVerificationToken,
-      "ngos",
-      ngo._id.toString()
-    );
+    try {
+      await sendVerificationEmail(
+        email,
+        rawVerificationToken,
+        "ngos",
+        ngo._id.toString()
+      );
+
+      ngo.emailVerificationLastSentAt = new Date();
+      await ngo.save();
+    } catch (emailError) {
+      console.error("NGO VERIFICATION EMAIL ERROR:", emailError);
+
+      ngo.emailVerificationToken = null;
+      ngo.emailVerificationExpires = null;
+      ngo.emailVerificationLastSentAt = null;
+
+      await ngo.save();
+
+      return res.status(503).json({
+        message: "Registration saved, but verification email could not be sent. Please try again.",
+        ngoId: ngo._id,
+        emailSent: false,
+      });
+    }
 
     return res.status(201).json({
       message: "NGO registration successful. Await admin approval.",
@@ -140,46 +165,172 @@ export const registerNGO = async (req: Request, res: Response) => {
 // verifying email
 export const verifyNGOEmail = async (req: Request, res: Response) => {
   try {
+    const hashedToken = crypto
+      .createHash("sha256")
+      .update(req.params.token)
+      .digest("hex");
+
     const ngo = await NGO.findOne({
-      emailVerificationToken: req.params.token,
+      emailVerificationToken: hashedToken,
     });
 
-    // If token not found (already used OR invalid)
     if (!ngo) {
-      return res.json({
-        message: "Email already verified or invalid token",
+      return res.status(400).json({
+        message: "Invalid or expired verification link",
       });
     }
 
-    // If already verified
     if (ngo.emailVerified) {
-      return res.json({ message: "Email already verified" });
+      return res.status(400).json({
+        message: "Email already verified",
+      });
     }
 
-    // If token expired
+    if (ngo.status !== "pending") {
+      return res.status(403).json({
+        message: "This account is not eligible for email verification",
+      });
+    }
+
     if (
       !ngo.emailVerificationExpires ||
-      ngo.emailVerificationExpires.getTime() < Date.now()
+      ngo.emailVerificationExpires.getTime() <= Date.now()
     ) {
-      return res.status(400).json({ message: "Token expired" });
+      return res.status(400).json({
+        message: "Verification link expired. Please request a new link.",
+      });
     }
 
-    // Mark as verified
     ngo.emailVerified = true;
     ngo.emailVerificationToken = null;
     ngo.emailVerificationExpires = null;
 
     await ngo.save();
 
-    return res.json({ message: "Email verified successfully" });
+    return res.status(200).json({
+      message: "Email verified successfully",
+    });
   } catch (err) {
-    console.error(err);
-    return res.status(500).json({ message: "Verification failed" });
+    console.error("NGO EMAIL VERIFICATION ERROR:", err);
+
+    return res.status(500).json({
+      message: "Verification failed",
+    });
   }
 };
 
+//Resend verification email
+export const resendNGOVerification = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const email = req.body.email?.trim();
 
+    if (!email) {
+      return res.status(400).json({
+        message: "Email is required",
+      });
+    }
 
+    const ngo = await NGO.findOne({ email });
+
+    // Generic response to avoid exposing account existence
+    const genericMessage =
+      "If your account is eligible, a verification email will be sent. Please check your inbox.";
+
+    if (!ngo) {
+      return res.status(200).json({ message: genericMessage });
+    }
+
+    if (ngo.emailVerified || ngo.status !== "pending") {
+      return res.status(200).json({ message: genericMessage });
+    }
+
+    const now = Date.now();
+
+    // Check whether the existing link is still active
+    if (
+      ngo.emailVerificationToken &&
+      ngo.emailVerificationExpires &&
+      ngo.emailVerificationExpires.getTime() > now
+    ) {
+      return res.status(200).json({
+        message: "Your verification link is still active. Please check your inbox.",
+      });
+    }
+
+    // Enforce 60-second cooldown after a successfully sent email
+    if (ngo.emailVerificationLastSentAt) {
+      const elapsed =
+        now - ngo.emailVerificationLastSentAt.getTime();
+
+      if (elapsed < 60 * 1000) {
+        return res.status(429).json({
+          message: "Please wait before requesting another verification email.",
+        });
+      }
+    }
+
+    // Generate a fresh token
+    const rawToken = crypto.randomBytes(32).toString("hex");
+
+    const hashedToken = crypto
+      .createHash("sha256")
+      .update(rawToken)
+      .digest("hex");
+
+    ngo.emailVerificationToken = hashedToken;
+    ngo.emailVerificationExpires = new Date(
+      now + 2 * 60 * 60 * 1000
+    );
+
+    // Save token before sending email
+    await ngo.save();
+
+    try {
+      await sendVerificationEmail(
+        ngo.email,
+        rawToken,
+        "ngos",
+        ngo._id.toString()
+      );
+
+      ngo.emailVerificationLastSentAt = new Date();
+      await ngo.save();
+
+      return res.status(200).json({
+        message: "Verification email sent successfully. Please check your inbox.",
+      });
+    } catch (emailError) {
+      console.error("NGO RESEND EMAIL ERROR:", emailError);
+
+      // Clear only the token generated by this request
+      await NGO.updateOne(
+        {
+          _id: ngo._id,
+          emailVerificationToken: hashedToken,
+        },
+        {
+          $set: {
+            emailVerificationToken: null,
+            emailVerificationExpires: null,
+          },
+        }
+      );
+
+      return res.status(503).json({
+        message: "Unable to send verification email. Please try again.",
+      });
+    }
+  } catch (error) {
+    console.error("NGO RESEND VERIFICATION ERROR:", error);
+
+    return res.status(500).json({
+      message: "Something went wrong. Please try again later.",
+    });
+  }
+};
 
 // --- Login NGO by email ---
 export const loginNGO = async (req: Request, res: Response) => {

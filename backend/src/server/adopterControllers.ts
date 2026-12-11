@@ -7,9 +7,6 @@ import { sendVerificationEmail } from "../sendEmail";
 
 export const registerAdopter = async (req: Request, res: Response) => {
   try {
-    console.log("BODY:", req.body);
-    console.log("FILES:", req.files);
-
     const {
       name,
       religion,
@@ -66,11 +63,17 @@ export const registerAdopter = async (req: Request, res: Response) => {
         ? healthStatus.split(",").map((h: string) => h.trim())
         : [];
 
-    //generating verification tokens
-    const emailVerificationToken = crypto.randomBytes(32).toString("hex");
-    //const phoneOTP = Math.floor(100000 + Math.random() * 900000).toString();
+    
+    // Generate verification token
+    const rawVerificationToken = crypto.randomBytes(32).toString("hex");
 
-    //creating adopter
+    // Store only the SHA-256 hash in MongoDB
+    const hashedVerificationToken = crypto
+      .createHash("sha256")
+      .update(rawVerificationToken)
+      .digest("hex");
+
+    // Create adopter
     const adopter = await Adopter.create({
       fullName: name,
       religion,
@@ -95,73 +98,234 @@ export const registerAdopter = async (req: Request, res: Response) => {
       status: "pending",
       isBlocked: false,
       emailVerified: false,
+      emailVerificationToken: hashedVerificationToken,
+      emailVerificationExpires: new Date(Date.now() + 2 * 60 * 60 * 1000),
+      emailVerificationLastSentAt: null,
       phoneVerified: false,
-      emailVerificationToken,
-      emailVerificationExpires: Date.now() + 2 * 60 * 60 * 1000,
-      //phoneOTP,
-      //phoneOTPExpires: Date.now() + 10 * 60 * 1000,
     });
 
-    //sending verification email
-    await sendVerificationEmail(email, emailVerificationToken, "adopter", adopter._id.toString());
+    // Send verification email using the RAW token
+    try {
+      await sendVerificationEmail(
+        email,
+        rawVerificationToken,
+        "adopter",
+        adopter._id.toString()
+      );
+
+      adopter.emailVerificationLastSentAt = new Date();
+      await adopter.save();
+
+    } catch (emailError) {
+      console.error("ADOPTER VERIFICATION EMAIL ERROR:", emailError);
+
+      // Clear verification data if email delivery fails
+      adopter.emailVerificationToken = null;
+      adopter.emailVerificationExpires = null;
+      adopter.emailVerificationLastSentAt = null;
+      await adopter.save();
+
+      return res.status(503).json({
+        message: "Registration saved, but verification email could not be sent. Please try again.",
+        adopterId: adopter._id,
+        emailSent: false,
+      });
+    }
 
     return res.status(201).json({
-      message: "Adopter registration successful. Await admin approval.",
+      message: "Adopter registration successful. Please verify your email.",
       adopterId: adopter._id,
+      emailSent: true,
     });
-  } catch (error) {
+    } catch (error) {
     console.error("REGISTER ADOPTER ERROR:", error);
+
     return res.status(500).json({
       message: "Registration failed",
     });
   }
 };
 
-//verify email
+
+// Verify adopter email
 export const verifyAdopterEmail = async (req: Request, res: Response) => {
   try {
+    // Hash the raw token received from the email link
+    const hashedToken = crypto
+      .createHash("sha256")
+      .update(req.params.token)
+      .digest("hex");
+
+    // Find adopter using hashed token
     const adopter = await Adopter.findOne({
-      emailVerificationToken: req.params.token,
+      emailVerificationToken: hashedToken,
     });
 
-    // If token not found
     if (!adopter) {
-      // Check if already verified (token was cleared)
-      const alreadyVerified = await Adopter.findOne({
-        emailVerified: true,
+      return res.status(400).json({
+        message: "Invalid or expired verification link",
       });
-
-      if (alreadyVerified) {
-        return res.json({ message: "Email already verified" });
-      }
-
-      return res.status(400).json({ message: "Invalid token" });
     }
 
+    // Check whether already verified
     if (adopter.emailVerified) {
-      return res.json({ message: "Email already verified" });
+      return res.status(400).json({
+        message: "Email already verified",
+      });
     }
 
+    // Only pending accounts can be verified
+    if (adopter.status !== "pending") {
+      return res.status(400).json({
+        message: "Email verification is not available for this account",
+      });
+    }
+
+    // Check token expiry
     if (
       !adopter.emailVerificationExpires ||
       adopter.emailVerificationExpires.getTime() < Date.now()
     ) {
-      return res.status(400).json({ message: "Token expired" });
+      return res.status(400).json({
+        message: "Verification link has expired. Please request a new one.",
+      });
     }
 
+    // Verify email and clear token
     adopter.emailVerified = true;
     adopter.emailVerificationToken = null;
     adopter.emailVerificationExpires = null;
 
     await adopter.save();
 
-    res.json({ message: "Email verified successfully" });
-  } catch (err) {
-    res.status(500).json({ message: "Verification failed" });
+    return res.status(200).json({
+      message: "Email verified successfully",
+    });
+
+  } catch (error) {
+    console.error("ADOPTER EMAIL VERIFICATION ERROR:", error);
+
+    return res.status(500).json({
+      message: "Verification failed",
+    });
   }
 };
 
 
+// Resend adopter verification email
+export const resendAdopterVerification = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const email = req.body.email?.trim();
+
+    if (!email) {
+      return res.status(400).json({
+        message: "Email is required",
+      });
+    }
+
+    const adopter = await Adopter.findOne({ email });
+
+    // Generic response to avoid exposing account existence
+    const genericMessage =
+      "If your account is eligible, a verification email will be sent. Please check your inbox.";
+
+    if (!adopter) {
+      return res.status(200).json({ message: genericMessage });
+    }
+
+    if (adopter.emailVerified || adopter.status !== "pending") {
+      return res.status(200).json({ message: genericMessage });
+    }
+
+    const now = Date.now();
+
+    // Check whether the existing link is still active
+    if (
+      adopter.emailVerificationToken &&
+      adopter.emailVerificationExpires &&
+      adopter.emailVerificationExpires.getTime() > now
+    ) {
+      return res.status(200).json({
+        message: "Your verification link is still active. Please check your inbox.",
+      });
+    }
+
+    // Enforce 60-second cooldown
+    if (adopter.emailVerificationLastSentAt) {
+      const elapsed =
+        now - adopter.emailVerificationLastSentAt.getTime();
+
+      if (elapsed < 60 * 1000) {
+        return res.status(429).json({
+          message: "Please wait before requesting another verification email.",
+        });
+      }
+    }
+
+    // Generate a fresh token
+    const rawToken = crypto.randomBytes(32).toString("hex");
+
+    const hashedToken = crypto
+      .createHash("sha256")
+      .update(rawToken)
+      .digest("hex");
+
+    adopter.emailVerificationToken = hashedToken;
+    adopter.emailVerificationExpires = new Date(
+      now + 2 * 60 * 60 * 1000
+    );
+
+    // Save token before sending email
+    await adopter.save();
+
+    try {
+      await sendVerificationEmail(
+        adopter.email,
+        rawToken,
+        "adopter",
+        adopter._id.toString()
+      );
+
+      adopter.emailVerificationLastSentAt = new Date();
+      await adopter.save();
+
+      return res.status(200).json({
+        message: "Verification email sent successfully. Please check your inbox.",
+      });
+
+    } catch (emailError) {
+      console.error("ADOPTER RESEND EMAIL ERROR:", emailError);
+
+      // Clear only the token generated by this request
+      await Adopter.updateOne(
+        {
+          _id: adopter._id,
+          emailVerificationToken: hashedToken,
+        },
+        {
+          $set: {
+            emailVerificationToken: null,
+            emailVerificationExpires: null,
+          },
+        }
+      );
+
+      return res.status(503).json({
+        message: "Unable to send verification email. Please try again.",
+      });
+    }
+
+  } catch (error) {
+    console.error("ADOPTER RESEND VERIFICATION ERROR:", error);
+
+    return res.status(500).json({
+      message: "Something went wrong. Please try again later.",
+    });
+  }
+};
 
 /*verify phone
 export const verifyAdopterPhone = async (req: Request, res: Response) => {
