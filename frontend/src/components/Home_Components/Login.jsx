@@ -60,74 +60,79 @@ function Login(){
   e.preventDefault();
 
   if (validateLogIn()) {
-    if (role === "Adopter") {
-      try {
-        const res = await fetch("http://localhost:5000/api/adopter/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: user }),
-        });
-
-        // BLOCKED USER CHECK
-        if (res.status === 403) {
-          const data = await res.json();
-          alert(
-            `Your account has been blocked.\n\nReason: ${
-              data.reason || "No reason provided"
-            }\n\nPlease contact support@foreverfound.org`
-          );
-          return;
-        }
-
-        // OTHER LOGIN ERRORS
-        if (!res.ok) {
-          const errData = await res.json();
-          setError({ ...error, user: errData.error || "Login failed" });
-          return;
-        }
-
-        // SUCCESS
-        const adopterData = await res.json();
-
-        localStorage.setItem("adopter", JSON.stringify(adopterData));
-        localStorage.setItem("adopterId", adopterData.id);
-
-        navigate(`/adopter-home/${adopterData.id}`);
-      } catch (err) {
-        console.error(err);
-        setError({ ...error, user: "Server error, try later" });
-      }
-    }
-
-    if (role === "NGO") {
-    try {
-    const res = await fetch("http://localhost:5000/api/ngos/login", {
+    
+if (role === "Adopter") {
+  try {
+    const res = await fetch("http://localhost:5000/api/adopter/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: user }),
+      body: JSON.stringify({ email: user, password: pass }),
     });
 
+    const adopterData = await res.json();
+
+    // Handle login errors
     if (!res.ok) {
-      const errData = await res.json();
-      setError({ ...error, user: errData.message || "Login failed" });
+      let message = adopterData.message || adopterData.error || "Login failed.";
+
+      // Display admin-provided reasons
+      if (
+        adopterData.code === "ACCOUNT_BLOCKED" ||
+        adopterData.code === "ACCOUNT_REJECTED"
+      ) {
+        message += `\n\nReason: ${
+          adopterData.reason || "No reason provided by admin."
+        }`;
+      }
+
+      setError({ ...error, user: message });
       return;
     }
 
-    const text = await res.text();
-console.log("Raw NGO Response:", text);
-let ngoData;
-try {
-  ngoData = JSON.parse(text);
-} catch (e) {
-  console.error("Failed to parse NGO data", e);
-  return;
+    // Successful login
+    localStorage.setItem("adopter", JSON.stringify(adopterData));
+    localStorage.setItem("adopterId", adopterData.id);
+
+    navigate(`/adopter-home/${adopterData.id}`);
+
+  } catch (err) {
+    console.error("Adopter login error:", err);
+    setError({ ...error, user: "Server error, please try again later." });
+  }
 }
 
-    // Save NGO info locally
-    localStorage.setItem("ngo", JSON.stringify(ngoData));
+if (role === "NGO") {
+  try {
+    const res = await fetch("http://localhost:5000/api/ngos/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: user, password: pass }),
+    });
 
-    // Redirect to NGO home
-    navigate(`/ngo-home/${ngoData.id || ngoData._id}`);
+    const ngoData = await res.json();
+
+    if (!res.ok) {
+      let message = ngoData.message || "Login failed.";
+
+      if (
+        ngoData.code === "ACCOUNT_BLOCKED" ||
+        ngoData.code === "ACCOUNT_REJECTED"
+      ) {
+        message += `\n\nReason: ${
+          ngoData.reason || "No reason provided by admin."
+        }`;
+      }
+
+      setError({ ...error, user: message });
+      return;
+    }
+
+    const loggedInNGO = ngoData.ngo;
+
+    localStorage.setItem("ngo", JSON.stringify(loggedInNGO));
+
+    navigate(`/ngo-home/${loggedInNGO.id}`);
+
   } catch (err) {
     console.error(err);
     setError({ ...error, user: "Server error, try later" });
@@ -169,16 +174,16 @@ try {
                 {error.role && <p className="text-red-600 ml-12 mt-0 text-sm">{error.role}</p>}
             </div>
 
-            <div className="flex flex-col my-4 font-serif items-center">
-                <div>
+            <div className="flex flex-col my-4 font-serif items-center w-full">
+                <div className="w-full max-w-[290px]">
                     <label className="block text-base font-semibold text-[#4B2E2E]">Registered Email</label>
-                    <input value={user} onChange={(e)=>setUser(e.target.value)} className="text-md mt-1 rounded-lg p-2 border border-[#DAB49D]" placeholder="Email Address"></input>
-                    {error.user && <p className="text-red-600 ml-2 mt-1 text-sm">{error.user}</p>}
+                    <input value={user} onChange={(e)=>setUser(e.target.value)} className="w-full text-md mt-1 rounded-lg p-2 border border-[#DAB49D]" placeholder="Email Address"></input>
+                    {error.user && <p className="w-full text-red-600 mt-1 text-sm whitespace-pre-line">{error.user}</p>}
                 </div>
-                <div className="mt-2">
-                    <label className="block text-base font-semibold text-[#4B2E2E] -mb-2 ml-4">Password</label>
-                    <PasswordInput name="pass" value={pass} onChange={(e)=>setPass(e.target.value)} className="text-md mt-1 ml-2 rounded-lg p-2 border border-[#DAB49D]" placeholder="password" />
-                    {error.pass && <p className="text-red-600 ml-5 -mt-3 text-sm">{error.pass}</p>}
+                <div className="w-full max-w-[290px] mt-2">
+                    <label className="block text-base font-semibold text-[#4B2E2E] -mb-2">Password</label>
+                    <PasswordInput name="pass" value={pass} onChange={(e)=>setPass(e.target.value)} className="w-full text-md mt-2 rounded-lg p-2 border border-[#DAB49D]" placeholder="password" />
+                    {error.pass && <p className="w-full text-red-600 text-sm">{error.pass}</p>}
                 </div>
             </div>
 

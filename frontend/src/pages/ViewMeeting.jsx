@@ -266,5 +266,4 @@ function ViewMeeting() {
     </div>
   );
 }
-
 export default ViewMeeting;

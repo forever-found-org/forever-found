@@ -1,6 +1,8 @@
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import crypto from "crypto";
+import { AuthenticatedRequest } from "../securitymiddlewares/mainAuth";
 import Adopter from "../db/adopterModel";
 import Child from "../db/childrenModel";
 import { sendVerificationEmail } from "../sendEmail";
@@ -358,62 +360,171 @@ export const verifyAdopterPhone = async (req: Request, res: Response) => {
   }
 };*/
 
-//login adopter
+
 export const loginAdopter = async (req: Request, res: Response) => {
-  const { email } = req.body;
-  console.log("Login attempt for email:", email);
+  const { email, password } = req.body;
 
   try {
-    const adopter = await Adopter.findOne({ email });
-    console.log("Adopter found:", adopter);
-
-    // 1️⃣ Not found
-    if (!adopter) {
-      return res.status(404).json({ error: "Adopter not found" });
-    }
-
-    // 2️⃣ BLOCK CHECK (ADD HERE ✅)
-    if (adopter.isBlocked) {
-      return res.status(403).json({
-        message: "Your account has been blocked by admin",
-        reason: adopter.blockReason || "No reason provided",
+    // Check required fields
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Email and password are required.",
       });
     }
 
-    // 3️⃣ Successful login
-    res.json({
+    // Find adopter
+    const adopter = await Adopter.findOne({
+      email: email.trim(),
+    });
+
+    // Generic response to prevent account enumeration
+    if (!adopter) {
+      return res.status(401).json({
+        message: "Invalid email or password.",
+      });
+    }
+
+    // Verify password
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      adopter.password
+    );
+
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        message: "Invalid email or password.",
+      });
+    }
+
+    // Email verification check
+    if (!adopter.emailVerified) {
+      return res.status(403).json({
+        code: "EMAIL_NOT_VERIFIED",
+        message: "Please verify your email before logging in.",
+        email: adopter.email,
+      });
+    }
+
+    // Rejected account
+    if (adopter.status === "rejected") {
+      return res.status(403).json({
+        code: "ACCOUNT_REJECTED",
+        message: "Your adopter registration has been rejected. Please review the reason below and contact foreverfoundorg@gmail.com if you need clarification.",
+        reason: adopter.rejectionReason || "No reason provided by admin.",
+      });
+    }
+
+    // Pending approval
+    if (adopter.status === "pending") {
+      return res.status(403).json({
+        code: "PENDING_APPROVAL",
+        message: "Your email is verified. Your adopter account is awaiting admin approval.",
+      });
+    }
+
+    // Blocked account
+    if (adopter.isBlocked) {
+      return res.status(403).json({
+        code: "ACCOUNT_BLOCKED",
+        message: "Your adopter account has been blocked. Please review the reason below and contact foreverfoundorg@gmail.com.",
+        reason: adopter.blockReason || "No reason provided by admin.",
+      });
+    }
+
+    // Successful login
+    // Generate JWT
+    const token = jwt.sign(
+      {
+        id: adopter._id.toString(),
+        role: "ADOPTER",
+      },
+      process.env.MAIN_JWT_SECRET!,
+      {
+        expiresIn: "1d",
+        algorithm: "HS256",
+      }
+    );
+    return res.status(200).json({
+      message: "Login successful.",
+      token,
       id: adopter._id,
       email: adopter.email,
       name: adopter.fullName,
     });
 
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Server error" });
+    console.error("Adopter login error:", err);
+
+    return res.status(500).json({
+      message: "Server error. Please try again later.",
+    });
   }
 };
 
+
 //single adopter
-export const getAdopterById = async (req: Request, res: Response) => {
+export const getAdopterById = async (
+  req: AuthenticatedRequest,
+  res: Response
+) => {
   const { id } = req.params;
 
   try {
-    const adopter = await Adopter.findById(id).select("-password"); // exclude password
-    if (!adopter) {
-      return res.status(404).json({ error: "Adopter not found" });
+    // Ensure authenticated user exists
+    if (!req.user) {
+      return res.status(401).json({
+        error: "Authentication required",
+      });
     }
 
-    res.json(adopter);
+    // Verify ownership
+    if (id !== req.user.id) {
+      return res.status(404).json({
+        error: "Adopter not found",
+      });
+    }
+
+    const adopter = await Adopter.findById(id).select("-password");
+
+    if (!adopter) {
+      return res.status(404).json({
+        error: "Adopter not found",
+      });
+    }
+
+    return res.json(adopter);
+
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Server error" });
+    console.error("Get adopter error:", err);
+
+    return res.status(500).json({
+      error: "Server error",
+    });
   }
 };
 
+
 //update adopter 
-export const updateAdopter = async (req: Request, res: Response) => {
+
+export const updateAdopter = async (
+  req: AuthenticatedRequest,
+  res: Response
+) => {
   try {
     const { id } = req.params;
+
+    // Verify ownership
+    if (!req.user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    if (id !== req.user.id) {
+      return res.status(404).json({
+        message: "Adopter not found",
+      });
+    }
 
     // Extract fields from req.body
     const {
@@ -431,8 +542,11 @@ export const updateAdopter = async (req: Request, res: Response) => {
 
     // Load existing adopter
     const existingAdopter = await Adopter.findById(id);
+
     if (!existingAdopter) {
-      return res.status(404).json({ message: "Adopter not found" });
+      return res.status(404).json({
+        message: "Adopter not found",
+      });
     }
 
     // Update only fields that are sent
@@ -448,75 +562,111 @@ export const updateAdopter = async (req: Request, res: Response) => {
     if (numberOfBiologicalChildren !== undefined)
       existingAdopter.numberOfBiologicalChildren = numberOfBiologicalChildren;
 
-    // Health status - convert comma-separated string to array
+    // Health status
     if (healthStatus !== undefined) {
       existingAdopter.healthStatus = healthStatus
         .split(",")
         .map((h: string) => h.trim());
     }
 
-    // Handle new certificate uploads (append, don't delete old ones)
+    // Append new medical certificates
     if (req.files && Array.isArray(req.files)) {
-      const newCertificates = req.files.map((file: any) => file.path); // Cloudinary URL
+      const newCertificates = req.files.map(
+        (file: Express.Multer.File) => file.path
+      );
+
       existingAdopter.medicalCertificates = [
         ...(existingAdopter.medicalCertificates || []),
         ...newCertificates,
       ];
     }
 
-    // If adopter is approved, trigger edit review notification
+    // Preserve admin edit-review notification
     if (existingAdopter.status === "approved") {
       existingAdopter.hasEditRequest = true;
       existingAdopter.editRequestedAt = new Date();
     }
 
-
-    // Save updated adopter (password remains untouched)
+    // Save updated adopter
     await existingAdopter.save();
 
-    res.json(existingAdopter);
+    return res.json(existingAdopter);
+
   } catch (err: any) {
     console.error("Error updating adopter:", err);
-    res.status(500).json({ message: "Server error", error: err.message });
+
+    return res.status(500).json({
+      message: "Server error",
+      error: err.message,
+    });
   }
 };
 
-
 //get adopter adoption history
+
 export const getAdoptionHistoryByAdopter = async (
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response
 ) => {
   try {
     const { adopterId } = req.params;
 
+    if (!req.user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    // Verify ownership
+    if (adopterId !== req.user.id) {
+      return res.status(404).json({
+        message: "Adoption history not found",
+      });
+    }
+
     const adoptedChildren = await Child.find({
-      adopterId,
+      adopterId: req.user.id,
       adoptionStatus: "Adopted",
     })
       .populate("ngoId", "name email location")
       .sort({ updatedAt: -1 });
 
-    res.status(200).json(adoptedChildren);
+    return res.status(200).json(adoptedChildren);
+
   } catch (error) {
     console.error("Adoption history error:", error);
-    res.status(500).json({
+
+    return res.status(500).json({
       message: "Failed to fetch adoption history",
     });
   }
 };
 
 //single child adoption details
+
 export const getSingleAdoptedChild = async (
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response
 ) => {
   try {
     const { adopterId, childId } = req.params;
 
+    if (!req.user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    // Verify adopter ownership
+    if (adopterId !== req.user.id) {
+      return res.status(404).json({
+        message: "Adoption record not found",
+      });
+    }
+
     const child = await Child.findOne({
       _id: childId,
-      adopterId,
+      adopterId: req.user.id,
       adoptionStatus: "Adopted",
     }).populate("ngoId");
 
@@ -526,9 +676,12 @@ export const getSingleAdoptedChild = async (
       });
     }
 
-    res.status(200).json(child);
+    return res.status(200).json(child);
+
   } catch (error) {
-    res.status(500).json({
+    console.error("Single adopted child error:", error);
+
+    return res.status(500).json({
       message: "Failed to fetch adoption details",
     });
   }

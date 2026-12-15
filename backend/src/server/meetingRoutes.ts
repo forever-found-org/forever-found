@@ -1,27 +1,97 @@
-    import express from "express";
-    import { getMeetingsByAdopter , createMeeting, getPendingMeetingsForNGO, getMeetingById } from "./meetingController";
-    import { acceptMeeting, rejectMeeting,cancelMeeting,fixMeeting,getNonPendingMeetingsForNGO,getMeetingsByStatusForNGO } from "./meetingController";
 
-    const router = express.Router();
+import express from "express";
 
-    // Route: /api/meetings/adopter/:adopterId
-    router.get("/adopter/:adopterId", getMeetingsByAdopter);
-    router.post("/", createMeeting);
+import {
+  getMeetingsByAdopter,
+  createMeeting,
+  getPendingMeetingsForNGO,
+  getMeetingById,
+  acceptMeeting,
+  rejectMeeting,
+  cancelMeeting,
+  fixMeeting,
+  getNonPendingMeetingsForNGO,
+  getMeetingsByStatusForNGO,
+} from "./meetingController";
 
-    router.get("/ngo/:ngoId/pending", getPendingMeetingsForNGO);
-    router.get("/ngo/:ngoId/status", getNonPendingMeetingsForNGO);
-    // GET meetings for NGO by status
-    router.get("/ngo/:ngoId/status/:status", getMeetingsByStatusForNGO);
+import {
+  mainAuth,
+  requireRole,
+} from "../securitymiddlewares/mainAuth";
 
+const router = express.Router();
 
-    router.get("/:id", getMeetingById);
+// Adopter routes
+router.get(
+  "/adopter/:adopterId",
+  mainAuth,
+  requireRole("ADOPTER"),
+  getMeetingsByAdopter
+);
 
+router.post(
+  "/",
+  mainAuth,
+  requireRole("ADOPTER"),
+  createMeeting
+);
 
-    router.patch("/:id/cancel", cancelMeeting);
-    router.patch("/:id/fix",fixMeeting);
+router.patch(
+  "/:id/cancel",
+  mainAuth,
+  requireRole("ADOPTER"),
+  cancelMeeting
+);
 
-    router.patch("/:id/accept", acceptMeeting);
-    router.patch("/:id/reject", rejectMeeting);
+router.patch(
+  "/:id/fix",
+  mainAuth,
+  requireRole("ADOPTER"),
+  fixMeeting
+);
 
+// NGO routes
+router.get(
+  "/ngo/:ngoId/pending",
+  mainAuth,
+  requireRole("NGO"),
+  getPendingMeetingsForNGO
+);
 
-    export default router;
+router.get(
+  "/ngo/:ngoId/status",
+  mainAuth,
+  requireRole("NGO"),
+  getNonPendingMeetingsForNGO
+);
+
+router.get(
+  "/ngo/:ngoId/status/:status",
+  mainAuth,
+  requireRole("NGO"),
+  getMeetingsByStatusForNGO
+);
+
+router.patch(
+  "/:id/accept",
+  mainAuth,
+  requireRole("NGO"),
+  acceptMeeting
+);
+
+router.patch(
+  "/:id/reject",
+  mainAuth,
+  requireRole("NGO"),
+  rejectMeeting
+);
+
+// Both authenticated roles can access meeting details
+router.get(
+  "/:id",
+  mainAuth,
+  requireRole("NGO", "ADOPTER"),
+  getMeetingById
+);
+
+export default router;

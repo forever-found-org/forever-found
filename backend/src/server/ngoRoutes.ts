@@ -1,12 +1,14 @@
 import express from "express";
+import { mainAuth,requireRole } from "../securitymiddlewares/mainAuth";
 import cloudUpload from "../cloudUpload";
 import { registerNGO,verifyNGOEmail, resendNGOVerification } from "./ngoController";
 import { getAllNGOs, getNGODetails, validateNgoId, loginNGO,updateNGODetails } from "./ngoController";
 import { submitAdoptionRequest, getNGOAdoptionRequests, getAdoptionRequestById } from "./ngoController";
 
 const router = express.Router();
+// PUBLIC ROUTES
 
-//signup
+// Signup
 router.post(
   "/signup",
   cloudUpload.fields([
@@ -18,28 +20,61 @@ router.post(
   registerNGO
 );
 
-// EMAIL VERIFICATION
+// Email verification
 router.get("/verify-email/:token", verifyNGOEmail);
+
+// Resend verification
 router.post("/resend-verification", resendNGOVerification);
 
-// Fetch all NGOs for cards page
-router.get("/", getAllNGOs);
+// Login
+router.post("/login", loginNGO);
 
-// Fetch full details for a single NGO
-router.get("/:id", getNGODetails);
 
-// Validate NGO ID during child insertion
-router.post("/validate-ngo", validateNgoId);
+// PROTECTED ROUTES
 
-//fetch adoption requests
-router.get("/adoption-request/:ngoId", getNGOAdoptionRequests );
+// Fetch all NGOs
+router.get(
+  "/",
+  mainAuth,
+  getAllNGOs
+);
 
-//fetch adoption details of each 
-router.get("/adoption-request-details/:requestId", getAdoptionRequestById);
+// Fetch NGO details
+router.get(
+  "/:id",
+  mainAuth,
+  getNGODetails
+);
 
-//adoption request upload
+// Validate NGO ID
+router.post(
+  "/validate-ngo",
+  mainAuth,
+  requireRole("NGO"),
+  validateNgoId
+);
+
+// Fetch NGO adoption requests
+router.get(
+  "/adoption-request/:ngoId",
+  mainAuth,
+  requireRole("NGO"),
+  getNGOAdoptionRequests
+);
+
+// Fetch individual adoption request
+router.get(
+  "/adoption-request-details/:requestId",
+  mainAuth,
+  requireRole("NGO"),
+  getAdoptionRequestById
+);
+
+// Submit adoption request
 router.post(
   "/adoption-request/create",
+  mainAuth,
+  requireRole("NGO"),
   cloudUpload.fields([
     { name: "adoptionCertificate", maxCount: 1 },
     { name: "updatedBirthCertificate", maxCount: 1 },
@@ -48,9 +83,13 @@ router.post(
   submitAdoptionRequest
 );
 
-// --- NGO login route ---
-router.post("/login", loginNGO);
-
-router.put("/:id",cloudUpload.array("newGallery", 3), updateNGODetails);
+// Update NGO profile
+router.put(
+  "/:id",
+  mainAuth,
+  requireRole("NGO"),
+  cloudUpload.array("newGallery", 3),
+  updateNGODetails
+);
 
 export default router;

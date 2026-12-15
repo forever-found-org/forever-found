@@ -1,11 +1,13 @@
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import NGO from "../db/ngoModel";
+import Adopter from "../db/adopterModel";
 import Child from "../db/childrenModel";
 import AdoptionRequest from "../db/AdoptionRequestModel";
 import crypto from "crypto";
 import { sendVerificationEmail } from "../sendEmail";
-
+import { AuthenticatedRequest } from "../securitymiddlewares/mainAuth";
 
 export const registerNGO = async (req: Request, res: Response) => {
   try {
@@ -332,50 +334,146 @@ export const resendNGOVerification = async (
   }
 };
 
-// --- Login NGO by email ---
+// --- Login NGO ---
 export const loginNGO = async (req: Request, res: Response) => {
-  const { email } = req.body;
-  console.log("NGO login attempt for email:", email);
+  const { email, password } = req.body;
 
   try {
-    const ngo = await NGO.findOne({ email });
-    console.log("NGO found:", ngo);
-
-    if (!ngo) {
-      return res.status(404).json({ message: "NGO not found" });
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Email and password are required.",
+      });
     }
 
-    // Send minimal info to frontend
-    res.json({
-      id: ngo._id,
-      name: ngo.name,
-      email: ngo.email,
+    const ngo = await NGO.findOne({ email: email.trim() });
+
+    // Generic response to prevent account enumeration
+    if (!ngo) {
+      return res.status(401).json({
+        message: "Invalid email or password.",
+      });
+    }
+
+    // Verify password before revealing account status
+    const isPasswordValid = await bcrypt.compare(password, ngo.password);
+
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        message: "Invalid email or password.",
+      });
+    }
+
+    // Email verification check
+    if (!ngo.emailVerified) {
+      return res.status(403).json({
+        code: "EMAIL_NOT_VERIFIED",
+        message: "Check your Email inbox and Please verify your email before logging in.",
+        email: ngo.email,
+      });
+    }
+
+    // Rejected account
+    if (ngo.status === "rejected") {
+      return res.status(403).json({
+        code: "ACCOUNT_REJECTED",
+        message: "Your NGO registration has been rejected. Please review the reason below and contact foreverfoundorg@gmail.com if you need clarification.",
+        reason: ngo.rejectionReason || "No reason provided.",
+      });
+    }
+
+    // Pending approval
+    if (ngo.status === "pending") {
+      return res.status(403).json({
+        code: "PENDING_APPROVAL",
+        message: "Your email is verified. Your NGO account is awaiting admin approval.",
+      });
+    }
+
+    // Blocked account
+    if (ngo.blockedAt != null) {
+      return res.status(403).json({
+        code: "ACCOUNT_BLOCKED",
+        message: "Your NGO account has been blocked. Kindly see the reason and contact at foreverfoundorg@gmail.com to resolve your issue.",
+        reason: ngo.blockReason || "No reason provided.",
+      });
+    }
+    // Generate JWT
+    const token = jwt.sign(
+      {
+        id: ngo._id.toString(),
+        role: "NGO",
+      },
+      process.env.MAIN_JWT_SECRET!,
+      {
+        expiresIn: "1d",
+        algorithm: "HS256",
+      }
+    );
+
+    // Successful login (JWT will be added in our JWT implementation step)
+    return res.status(200).json({
+      message: "Login successful.",
+      token,
+      ngo: {
+        id: ngo._id,
+        name: ngo.name,
+        email: ngo.email,
+      },
     });
+
   } catch (err) {
-    console.error("Error logging in NGO:", err);
-    res.status(500).json({ message: "Server error" });
+    console.error("NGO login error:", err);
+
+    return res.status(500).json({
+      message: "Server error. Please try again later.",
+    });
   }
 };
 
-// Fetch all NGOs (for cards page)
-export const getAllNGOs = async (req: Request, res: Response) => {
+// Fetch all approved NGOs (for cards page)
+export const getAllNGOs = async (
+  req: AuthenticatedRequest,
+  res: Response
+) => {
   try {
-    const ngos = await NGO.find({}, "name location logo city state");
-    res.json(ngos);
+    const ngos = await NGO.find({
+      status: "approved",
+      emailVerified: true,
+      blockedAt: null,
+    }).select("name location logo city state");
+
+    return res.json(ngos);
+
   } catch (error) {
-    res.status(500).json({ message: "Failed to fetch NGOs" });
+    console.error("Error fetching NGOs:", error);
+
+    return res.status(500).json({
+      message: "Failed to fetch NGOs",
+    });
   }
 };
 
 //single ngo details
-export const getNGODetails = async (req: Request, res: Response) => {
+
+export const getNGODetails = async (
+  req: AuthenticatedRequest,
+  res: Response
+) => {
   try {
-    const ngo = await NGO.findById(req.params.id);
+    const ngo = await NGO.findOne({
+      _id: req.params.id,
+      status: "approved",
+      emailVerified: true,
+      blockedAt: null,
+    });
+
     if (!ngo) {
-      return res.status(404).json({ message: "NGO not found" });
+      return res.status(404).json({
+        message: "NGO not found",
+      });
     }
 
-    res.json({
+    return res.json({
       id: ngo._id,
       name: ngo.name,
       location: ngo.location,
@@ -402,144 +500,216 @@ export const getNGODetails = async (req: Request, res: Response) => {
 
       gallery: ngo.gallery?.map((item: any) =>
         typeof item === "string"
-        ? { type: "gallery", url: item }
-        : item
+          ? { type: "gallery", url: item }
+          : item
       ),
 
       testimonials: ngo.testimonials,
       emailVerified: ngo.emailVerified,
-      status: ngo.status
+      status: ngo.status,
     });
 
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to fetch NGO details" });
+    console.error("Error fetching NGO details:", error);
+
+    return res.status(500).json({
+      message: "Failed to fetch NGO details",
+    });
   }
 };
 
-
 // Validate NGO ID
-export const validateNgoId = async (req: Request, res: Response) => {
+
+export const validateNgoId = async (
+  req: AuthenticatedRequest,
+  res: Response
+) => {
   try {
     const { ngoId } = req.body;
 
-    // Step 1: Check if ID format is valid (MongoDB ObjectId is 24 hex chars)
-    if (!ngoId || !ngoId.match(/^[0-9a-fA-F]{24}$/)) {
-      return res.status(400).json({ error: "Invalid NGO ID format" });
+    if (!ngoId || !/^[0-9a-fA-F]{24}$/.test(ngoId)) {
+      return res.status(400).json({
+        error: "Invalid NGO ID format",
+      });
     }
 
-    // Step 2: Check if NGO exists in DB
-    const ngo = await NGO.findById(ngoId);
+    // Ensure the submitted NGO ID belongs to the logged-in NGO.
+    const user = req.user;
+
+    if (!user) {
+      return res.status(401).json({
+        error: "Authentication required",
+      });
+    }
+
+    if (ngoId !== user.id) {
+      return res.status(404).json({
+        error: "NGO ID does not exist",
+      });
+    }
+
+    const ngo = await NGO.findById(user.id).select("_id");
+
     if (!ngo) {
-      return res.status(404).json({ error: "NGO ID does not exist" });
+      return res.status(404).json({
+        error: "NGO ID does not exist",
+      });
     }
 
-    // Step 3: If both checks pass, ID is valid
-    return res.status(200).json({ message: "NGO ID is valid" });
+    return res.status(200).json({
+      message: "NGO ID is valid",
+    });
+
   } catch (error) {
     console.error("Error validating NGO ID:", error);
-    res.status(500).json({ error: "Server error while validating NGO ID" });
+
+    return res.status(500).json({
+      error: "Server error while validating NGO ID",
+    });
   }
 };
 
-//update profile of ngo
-export const updateNGODetails = async (req: Request, res: Response) => {
+
+// Update profile of NGO
+export const updateNGODetails = async (
+  req: AuthenticatedRequest,
+  res: Response
+) => {
   try {
     const { id } = req.params;
-    const ngo = await NGO.findById(id);
+
+    // Ensure authenticated user exists
+    const user = req.user;
+
+    if (!user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    // Ensure the NGO can only update its own profile
+    if (id !== user.id) {
+      return res.status(404).json({
+        message: "NGO not found",
+      });
+    }
+
+    const ngo = await NGO.findById(user.id);
 
     if (!ngo) {
-      return res.status(404).json({ message: "NGO not found" });
+      return res.status(404).json({
+        message: "NGO not found",
+      });
     }
 
-      const {
-        about,
-        website,
-        contact,
-        alternateContact,
-        testimonials,
-        city,
-        state,
-        location,
-        numberOfChildren,
-        contactPersonName,
-        contactPersonDesignation,
-        existingGallery,
-      } = req.body;
+    const {
+      about,
+      website,
+      contact,
+      alternateContact,
+      testimonials,
+      city,
+      state,
+      location,
+      numberOfChildren,
+      contactPersonName,
+      contactPersonDesignation,
+      existingGallery,
+    } = req.body;
 
-      // ---------- TEXT ----------
-      ngo.about = about ?? ngo.about;
-      ngo.website = website ?? ngo.website;
-      ngo.contact = contact ?? ngo.contact;
-      ngo.alternateContact = alternateContact ?? ngo.alternateContact;
-      ngo.city = city ?? ngo.city;
-      ngo.state = state ?? ngo.state;
-      ngo.location = location ?? ngo.location;
-      ngo.numberOfChildren = numberOfChildren ?? ngo.numberOfChildren;
-      ngo.contactPersonName =contactPersonName ?? ngo.contactPersonName;
-      ngo.contactPersonDesignation =contactPersonDesignation ?? ngo.contactPersonDesignation;
+    // ---------- TEXT ----------
+    ngo.about = about ?? ngo.about;
+    ngo.website = website ?? ngo.website;
+    ngo.contact = contact ?? ngo.contact;
+    ngo.alternateContact = alternateContact ?? ngo.alternateContact;
+    ngo.city = city ?? ngo.city;
+    ngo.state = state ?? ngo.state;
+    ngo.location = location ?? ngo.location;
+    ngo.numberOfChildren = numberOfChildren ?? ngo.numberOfChildren;
+    ngo.contactPersonName = contactPersonName ?? ngo.contactPersonName;
+    ngo.contactPersonDesignation =
+      contactPersonDesignation ?? ngo.contactPersonDesignation;
 
-      if (testimonials) {
-        ngo.testimonials = JSON.parse(testimonials);
-      }
+    if (testimonials) {
+      ngo.testimonials = JSON.parse(testimonials);
+    }
 
-      // ---------- GALLERY ----------
+    // ---------- GALLERY ----------
 
-      // 1️⃣ Preserve non-gallery images (registration + cara)
-      const nonGalleryImages = ngo.gallery.filter(
-        (img: any) => img.type !== "gallery"
-      );
+    // Preserve non-gallery images (registration + CARA)
+    const nonGalleryImages = ngo.gallery.filter(
+      (img: any) => img.type !== "gallery"
+    );
 
-      // 2️⃣ Parse existing gallery URLs (these are strings from frontend)
-      let parsedExistingGallery: string[] = [];
+    // Parse existing gallery URLs
+    let parsedExistingGallery: string[] = [];
 
-      if (existingGallery) {
-        parsedExistingGallery = JSON.parse(existingGallery);
-      }
+    if (existingGallery) {
+      parsedExistingGallery = JSON.parse(existingGallery);
+    }
 
-      // Convert string URLs → object format
-      const existingGalleryObjects = parsedExistingGallery.map((url: string) => ({
+    // Convert string URLs into gallery objects
+    const existingGalleryObjects = parsedExistingGallery.map(
+      (url: string) => ({
         type: "gallery" as const,
         url,
-      }));
+      })
+    );
 
-      // 3️⃣ Add new uploaded images
-      const newGalleryObjects =
-        req.files && Array.isArray(req.files)
-          ? (req.files as Express.Multer.File[]).map((file) => ({
-              type: "gallery" as const,
-              url: file.path,
-            }))
-          : [];
+    // Add newly uploaded images
+    const newGalleryObjects =
+      req.files && Array.isArray(req.files)
+        ? (req.files as Express.Multer.File[]).map((file) => ({
+            type: "gallery" as const,
+            url: file.path,
+          }))
+        : [];
 
-      // 4️⃣ Combine + enforce max 3 gallery images
-      const finalGalleryImages = [
-        ...existingGalleryObjects,
-        ...newGalleryObjects,
-      ].slice(0, 3);
+    // Enforce maximum of 3 gallery images
+    const finalGalleryImages = [
+      ...existingGalleryObjects,
+      ...newGalleryObjects,
+    ].slice(0, 3);
 
-      // 5️⃣ Final gallery = preserved docs + updated gallery images
-      ngo.set("gallery", [...nonGalleryImages, ...finalGalleryImages]);
+    // Preserve documents and update gallery
+    ngo.set("gallery", [
+      ...nonGalleryImages,
+      ...finalGalleryImages,
+    ]);
 
-      // ---------- EDIT REQUEST FLAG ----------
-      if (ngo.status === "approved") {
-        ngo.hasEditRequest = true;
-        ngo.editRequestedAt = new Date();
-      }
-      await ngo.save();
-      res.json(ngo);
-    } catch (error) {
-      console.error("Error updating NGO:", error);
-      res.status(500).json({ message: "Failed to update NGO" });
+    // ---------- EDIT REQUEST FLAG ----------
+    if (ngo.status === "approved") {
+      ngo.hasEditRequest = true;
+      ngo.editRequestedAt = new Date();
     }
+
+    await ngo.save();
+
+    return res.json(ngo);
+
+  } catch (error) {
+    console.error("Error updating NGO:", error);
+
+    return res.status(500).json({
+      message: "Failed to update NGO",
+    });
+  }
 };
 
 //adoption request for a child
 export const submitAdoptionRequest = async (
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response
 ) => {
   try {
+    const user = req.user;
+
+    if (!user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
     const { childId, adopterType, adopterId, externalAdopter } = req.body;
 
     if (!childId || !adopterType) {
@@ -548,6 +718,13 @@ export const submitAdoptionRequest = async (
       });
     }
 
+    if (!["Platform", "External"].includes(adopterType)) {
+      return res.status(400).json({
+        message: "Invalid adopter type",
+      });
+    }
+
+    // Find the child
     const child = await Child.findById(childId);
 
     if (!child) {
@@ -556,7 +733,21 @@ export const submitAdoptionRequest = async (
       });
     }
 
-    // Prevent duplicate request
+    // Ensure this child belongs to the authenticated NGO
+    if (child.ngoId.toString() !== user.id) {
+      return res.status(404).json({
+        message: "Child not found",
+      });
+    }
+
+    // Only available children can have adoption requests
+    if (child.adoptionStatus !== "Available") {
+      return res.status(400).json({
+        message: "This child is not available for an adoption request",
+      });
+    }
+
+    // Prevent duplicate pending requests
     const existingRequest = await AdoptionRequest.findOne({
       childId,
       status: "Pending",
@@ -568,13 +759,29 @@ export const submitAdoptionRequest = async (
       });
     }
 
-    if (adopterType === "Platform" && !adopterId) {
-      return res.status(400).json({
-        message: "Platform adopter required",
-      });
-    }
-
     let parsedExternalAdopter;
+
+    if (adopterType === "Platform") {
+      if (!adopterId) {
+        return res.status(400).json({
+          message: "Platform adopter required",
+        });
+      }
+
+      // Verify that the selected adopter is eligible
+      const adopter = await Adopter.findOne({
+        _id: adopterId,
+        status: "approved",
+        emailVerified: true,
+        isBlocked: false,
+      }).select("_id");
+
+      if (!adopter) {
+        return res.status(404).json({
+          message: "Eligible platform adopter not found",
+        });
+      }
+    }
 
     if (adopterType === "External") {
       try {
@@ -584,16 +791,29 @@ export const submitAdoptionRequest = async (
           message: "Invalid external adopter data",
         });
       }
+
+      if (
+        !parsedExternalAdopter ||
+        typeof parsedExternalAdopter !== "object" ||
+        Array.isArray(parsedExternalAdopter)
+      ) {
+        return res.status(400).json({
+          message: "Invalid external adopter data",
+        });
+      }
     }
 
+    // Uploaded legal documents
     const files = req.files as {
       [fieldname: string]: Express.Multer.File[];
     };
 
     const adoptionCertificate =
       files?.adoptionCertificate?.[0]?.path;
+
     const updatedBirthCertificate =
       files?.updatedBirthCertificate?.[0]?.path;
+
     const followUpUndertaking =
       files?.followUpUndertaking?.[0]?.path;
 
@@ -607,9 +827,10 @@ export const submitAdoptionRequest = async (
       });
     }
 
+    // Create adoption request using authenticated NGO ID
     const request = await AdoptionRequest.create({
       childId,
-      ngoId: child.ngoId,
+      ngoId: user.id,
       adopterType,
       adopterId:
         adopterType === "Platform" ? adopterId : null,
@@ -628,62 +849,99 @@ export const submitAdoptionRequest = async (
     child.adoptionStatus = "Adoption Requested";
     await child.save();
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "Adoption request submitted",
       request,
     });
+
   } catch (error) {
-    console.error(error);
-    res.status(500).json({
+    console.error("Submit adoption request error:", error);
+
+    return res.status(500).json({
       message: "Failed to submit adoption request",
     });
   }
 };
 
 // GET NGO adoption requests
+
 export const getNGOAdoptionRequests = async (
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response
 ) => {
   try {
+    const user = req.user;
+
+    if (!user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
     const { ngoId } = req.params;
 
-    const requests = await AdoptionRequest.find({ ngoId })
+    // Ensure the requested NGO belongs to the logged-in NGO
+    if (ngoId !== user.id) {
+      return res.status(404).json({
+        message: "NGO not found",
+      });
+    }
 
+    const requests = await AdoptionRequest.find({
+      ngoId: user.id,
+    })
       // Child info needed for display card
       .populate("childId", "name age gender")
 
       // Platform adopter info
       .populate("adopterId", "fullName email contact")
 
-      // newest first
+      // Newest first
       .sort({ createdAt: -1 });
 
-    res.status(200).json(requests);
+    return res.status(200).json(requests);
 
   } catch (error) {
     console.error("Fetch adoption requests error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Failed to fetch requests",
     });
   }
 };
 
 //each adoption details
-export const getAdoptionRequestById = async (req: Request, res: Response) => {
+
+export const getAdoptionRequestById = async (
+  req: AuthenticatedRequest,
+  res: Response
+) => {
   try {
+    const user = req.user;
+
+    if (!user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
     const { requestId } = req.params;
 
-    const request = await AdoptionRequest.findById(requestId)
+    // Fetch only requests belonging to the authenticated NGO
+    const request = await AdoptionRequest.findOne({
+      _id: requestId,
+      ngoId: user.id,
+    })
       .populate("childId", "name age gender")
       .populate("adopterId", "fullName email contactNumber");
 
     if (!request) {
-      return res.status(404).json({ message: "Request not found" });
+      return res.status(404).json({
+        message: "Request not found",
+      });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       _id: request._id,
       status: request.status,
       adopterType: request.adopterType,
@@ -700,7 +958,10 @@ export const getAdoptionRequestById = async (req: Request, res: Response) => {
     });
 
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to fetch request" });
+    console.error("Fetch adoption request error:", error);
+
+    return res.status(500).json({
+      message: "Failed to fetch request",
+    });
   }
 };
