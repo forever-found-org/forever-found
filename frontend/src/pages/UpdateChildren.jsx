@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import { useState, useEffect} from "react";
 import { useNavigate } from "react-router-dom";
 import SubmitStatus from "../components/Common_Components/SubmitStatus";
@@ -70,7 +71,7 @@ function UpdateChildren({ child, onClose, onUpdate }) {
         }
       });
 
-      const res = await fetch(`/api/children/update/${child._id}`, {
+      const res = await mainFetch(`/api/children/update/${child._id}`, {
         method: "PUT",
         body: formDataToSend,
       });
