@@ -1,3 +1,4 @@
+import { mainFetch } from "../../securitymiddlewares/mainFetch";
 async function Validator(formData) {
   const errors = {};
   const regexPattern = {
@@ -60,7 +61,7 @@ async function Validator(formData) {
 
     // Backend NGO ID validation
     try {
-      const res = await fetch("http://localhost:5000/api/ngos/validate-ngo", {
+      const res = await mainFetch("http://localhost:5000/api/ngos/validate-ngo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ngoId: formData.ngoId }),
