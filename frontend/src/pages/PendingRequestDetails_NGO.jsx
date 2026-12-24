@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import SubmitStatus from "../components/Common_Components/SubmitStatus";
@@ -34,7 +35,7 @@ function PendingRequestDetails_NGO() {
   useEffect(() => {
     const fetchMeeting = async () => {
       try {
-        const res = await fetch(`http://localhost:5000/api/meetings/${meetingId}`);
+        const res = await mainFetch(`http://localhost:5000/api/meetings/${meetingId}`);
         if (!res.ok) throw new Error("Failed to fetch meeting details");
         const data = await res.json();
         setMeeting(data);
@@ -98,7 +99,7 @@ return;
   }
 
   try {
-    const res = await fetch(`http://localhost:5000/api/meetings/${meetingId}/accept`, {
+    const res = await mainFetch(`http://localhost:5000/api/meetings/${meetingId}/accept`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ meetDateChoices, timeSlotChoices }),
@@ -128,7 +129,7 @@ return;
     if (!meeting) return;
 
     try {
-      const res = await fetch(`http://localhost:5000/api/meetings/${meetingId}/reject`, {
+      const res = await mainFetch(`http://localhost:5000/api/meetings/${meetingId}/reject`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
       });
