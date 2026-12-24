@@ -1,4 +1,5 @@
 
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 
@@ -50,7 +51,7 @@ function VerificationPage() {
         }
 
         // Fetch account details after verification attempt
-        const statusRes = await fetch(
+        const statusRes = await mainFetch(
           `http://localhost:5000/api/${userType}/${id}`
         );
 
