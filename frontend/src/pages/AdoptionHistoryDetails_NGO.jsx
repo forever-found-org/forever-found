@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
@@ -21,7 +22,7 @@ function AdoptionHistoryDetails_NGO() {
   useEffect(() => {
     const fetchDetails = async () => {
       try {
-        const res = await fetch(
+        const res = await mainFetch(
           `http://localhost:5000/api/ngos/adoption-request-details/${requestId}`
         );
 
