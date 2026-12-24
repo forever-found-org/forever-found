@@ -1,3 +1,4 @@
+import { mainFetch } from "../../securitymiddlewares/mainFetch";
 import { useEffect, useState } from "react";
 
 function PlatformAdopterForm({ childId, ngoId, adopter = {}, onChange }) {
@@ -7,7 +8,7 @@ function PlatformAdopterForm({ childId, ngoId, adopter = {}, onChange }) {
   useEffect(() => {
   const fetchAdopters = async () => {
     try {
-      const res = await fetch(
+      const res = await mainFetch(
         `/api/meetings/ngo/${ngoId}/status`
       );
 
