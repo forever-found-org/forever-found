@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -27,7 +28,7 @@ function Meeting_Status_NGO() {
   useEffect(() => {
     const fetchMeetings = async () => {
       try {
-        const res = await fetch(`http://localhost:5000/api/meetings/ngo/${ngoId}/status`);
+        const res = await mainFetch(`http://localhost:5000/api/meetings/ngo/${ngoId}/status`);
         if (!res.ok) throw new Error("Failed to fetch meetings");
         const data = await res.json();
         setMeetings(data);
