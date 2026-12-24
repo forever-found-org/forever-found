@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import MainLayout from "../components/Common_Components/MainLayout";
 import NGOcard from "../components/Adopter_Home_c/NGOcard";
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 
 function Adopter_Home() {
   const [ngos, setNgos] = useState([]);
@@ -19,7 +20,7 @@ function Adopter_Home() {
 
   // Fetch NGOs once on load
   useEffect(() => {
-    fetch("http://localhost:5000/api/ngos")
+    mainFetch("/api/ngos")
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch NGO data");
         return res.json();
@@ -29,11 +30,17 @@ function Adopter_Home() {
         setFilteredNgos(data);
 
         // Extract unique states
-        const uniqueStates = ["All", ...new Set(data.map((ngo) => ngo.state).filter(Boolean))];
+        const uniqueStates = [
+          "All",
+          ...new Set(data.map((ngo) => ngo.state).filter(Boolean)),
+        ];
         setStates(uniqueStates);
 
         // Initially show all cities
-        const uniqueCities = ["All", ...new Set(data.map((ngo) => ngo.city).filter(Boolean))];
+        const uniqueCities = [
+          "All",
+          ...new Set(data.map((ngo) => ngo.city).filter(Boolean)),
+        ];
         setCities(uniqueCities);
 
         setLoading(false);

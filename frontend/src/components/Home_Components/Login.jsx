@@ -12,6 +12,14 @@ function Login(){
     const email_regex=/^\S+@\S+\.\S+$/;
     const pass_regex=/^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
 
+    const clearPreviousMainSession = () => {
+      localStorage.removeItem("mainToken");
+      localStorage.removeItem("userRole");
+      localStorage.removeItem("ngo");
+      localStorage.removeItem("adopter");
+      localStorage.removeItem("adopterId");
+    };
+
     const validateLogIn=()=>{
         let valid=true;
         const tempErrors={role: "",user: "",pass: ""};
@@ -57,87 +65,92 @@ function Login(){
     }
 
     const handleLogin = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  if (validateLogIn()) {
-    
-if (role === "Adopter") {
-  try {
-    const res = await fetch("http://localhost:5000/api/adopter/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: user, password: pass }),
-    });
+    if (validateLogIn()) {      
+      if (role === "Adopter") {
+        try {
+          const res = await fetch("http://localhost:5000/api/adopter/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: user, password: pass }),
+          });
 
-    const adopterData = await res.json();
+          const adopterData = await res.json();
 
-    // Handle login errors
-    if (!res.ok) {
-      let message = adopterData.message || adopterData.error || "Login failed.";
+          // Handle login errors
+          if (!res.ok) {
+            let message = adopterData.message || adopterData.error || "Login failed.";
 
-      // Display admin-provided reasons
-      if (
-        adopterData.code === "ACCOUNT_BLOCKED" ||
-        adopterData.code === "ACCOUNT_REJECTED"
-      ) {
-        message += `\n\nReason: ${
-          adopterData.reason || "No reason provided by admin."
-        }`;
+            // Display admin-provided reasons
+            if (
+              adopterData.code === "ACCOUNT_BLOCKED" ||
+              adopterData.code === "ACCOUNT_REJECTED"
+            ) {
+              message += `\n\nReason: ${
+                adopterData.reason || "No reason provided by admin."
+              }`;
+            }
+
+            setError(prev => ({ ...prev, user: message }));
+            return;
+          }
+
+        // Successful login
+        clearPreviousMainSession();
+        localStorage.setItem("adopter", JSON.stringify(adopterData));
+        localStorage.setItem("adopterId", adopterData.id);
+        localStorage.setItem("mainToken", adopterData.token);
+        localStorage.setItem("userRole", "ADOPTER");
+
+        navigate(`/adopter-home/${adopterData.id}`);
+
+      } catch (err) {
+        console.error("Adopter login error:", err);
+        setError({ ...error, user: "Server error, please try again later." });
       }
-
-      setError({ ...error, user: message });
-      return;
     }
 
-    // Successful login
-    localStorage.setItem("adopter", JSON.stringify(adopterData));
-    localStorage.setItem("adopterId", adopterData.id);
+    if (role === "NGO") {
+      try {
+        const res = await fetch("http://localhost:5000/api/ngos/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: user, password: pass }),
+        });
 
-    navigate(`/adopter-home/${adopterData.id}`);
+        const ngoData = await res.json();
 
-  } catch (err) {
-    console.error("Adopter login error:", err);
-    setError({ ...error, user: "Server error, please try again later." });
-  }
-}
+        if (!res.ok) {
+          let message = ngoData.message || "Login failed.";
 
-if (role === "NGO") {
-  try {
-    const res = await fetch("http://localhost:5000/api/ngos/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: user, password: pass }),
-    });
+          if (
+            ngoData.code === "ACCOUNT_BLOCKED" ||
+            ngoData.code === "ACCOUNT_REJECTED"
+          ) {
+            message += `\n\nReason: ${
+              ngoData.reason || "No reason provided by admin."
+            }`;
+          }
 
-    const ngoData = await res.json();
+          setError(prev => ({ ...prev, user: message }));
+          return;
+        }
 
-    if (!res.ok) {
-      let message = ngoData.message || "Login failed.";
+        clearPreviousMainSession();
+        const loggedInNGO = ngoData.ngo;
 
-      if (
-        ngoData.code === "ACCOUNT_BLOCKED" ||
-        ngoData.code === "ACCOUNT_REJECTED"
-      ) {
-        message += `\n\nReason: ${
-          ngoData.reason || "No reason provided by admin."
-        }`;
+        localStorage.setItem("ngo", JSON.stringify(loggedInNGO));
+        localStorage.setItem("mainToken", ngoData.token);
+        localStorage.setItem("userRole", "NGO");
+
+        navigate(`/ngo-home/${loggedInNGO.id}`);
+
+      } catch (err) {
+        console.error(err);
+        setError({ ...error, user: "Server error, try later" });
       }
-
-      setError({ ...error, user: message });
-      return;
     }
-
-    const loggedInNGO = ngoData.ngo;
-
-    localStorage.setItem("ngo", JSON.stringify(loggedInNGO));
-
-    navigate(`/ngo-home/${loggedInNGO.id}`);
-
-  } catch (err) {
-    console.error(err);
-    setError({ ...error, user: "Server error, try later" });
-  }
-}
 
   }
 };

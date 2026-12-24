@@ -1,10 +1,24 @@
 import { useNavigate } from "react-router-dom";
 
 function Logout({onNoLogout}) {
-  const navigate = useNavigate();
+  const navigate = useNavigate();    
   const handleLogout = () => {
-     localStorage.removeItem("token");
-    navigate('/',{replace:true});
+    // Clear main website authentication
+    localStorage.removeItem("mainToken");
+    localStorage.removeItem("userRole");
+
+    // Clear Adopter session data
+    localStorage.removeItem("adopter");
+    localStorage.removeItem("adopterId");
+
+    // Clear NGO session data
+    localStorage.removeItem("ngo");
+    localStorage.removeItem("ngoId");
+
+    // Clear legacy token, if present
+    localStorage.removeItem("token");
+
+    navigate("/", { replace: true });
   };
 
   return (

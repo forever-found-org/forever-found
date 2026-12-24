@@ -1,4 +1,5 @@
 import { BrowserRouter as Router, Routes, Route, Navigate} from 'react-router-dom';
+import ProtectedRoute from './securitymiddlewares/ProtectedRoute'; //for main site only
 
 import Parenting_guide from "./pages/Parenting_guide";
 import SignupNgo from './pages/SignupNgo';
@@ -63,39 +64,40 @@ function App() {
           <Route path="/adopter-SignUp" element={<SignUpAdopter />} />
           <Route path ="/ngo-signup" element={<SignupNgo/>}/>
 
-          <Route path="/ngo-home/:id" element={<Ngo_Home />} />
-          <Route path="/ngo-home/:id/insert-child" element={<InsertChildren />} />
-          <Route path="/ngo-home/:id/view-children" element={<ViewChildren />} />
-          <Route path="/ngo-home/:id/child-details/:childId" element={<ViewChildDetails />} />
-          <Route path="/ngo-home/:id/profile" element={<NgoProfile/>}></Route>
-          <Route path="/ngo-home/:id/profile/edit" element={<EditNgoProfile/>}></Route>
-          <Route path="/ngo-home/:id/adoption-request/:childId" element={<AdoptionConfirmationPage/>}></Route>
-          <Route path="/ngo-home/:id/adoptions" element={<AdoptionHistory_NGO />} />
-          <Route path="/ngo-home/:id/adoption-history-details/:requestId" element={<AdoptionHistoryDetails_NGO />} />
-
           <Route path="/review-signup-form" element={<FormReviewPage />} />
           <Route path="/review-signup-form/verify/:userType/:id" element={<VerificationPage />} />
           <Route path="/review-signup-form/ngo-acknowledgement" element={<NGoAckForm/>}></Route>
           <Route path="/review-signup-form/adopter-acknowledgement" element={<AdopterAckForm/>}></Route>
           <Route path="/adoptive-guidelines" element={<AdoptiveGuidelines/>}/>
-
-          <Route path="/adopter-home/:id" element={<Adopter_Home />} />
-          <Route path="/adopter-home/:id/details" element={<NgoDetails/>}/>  
-          <Route path="/adopter-home/:id/parenting-guide" element={<Parenting_guide/>}/>   
-          <Route path="/adopter-home/:id/profile" element={<AdopterProfile/>}/>    
-          <Route path="/adopter-home/:id/profile/edit" element={<EditAdopterProfile/>}></Route>
           
-          <Route path="/adopter/:adopterId/meetings/:meetingId" element={<ViewMeeting/>}/>
-          <Route path="/adopter/:adopterId/meetings" element={<MeetingHistory/>}></Route>
-          <Route path="/adopter/:adopterId/adoption-history" element={<Adopter_History/>}></Route>
-          <Route path="/adopter/:adopterId/adoption-history/:childId" element={<Adopter_History_Details/>}></Route>
-          <Route path="/ngo-home/:id/pending-requests" element={<PendingRequests_NGO/>}></Route>
-          <Route path="/ngo-home/:id/pending-requests/:meetingId" element={<PendingRequestDetails_NGO/>}></Route>
-          <Route path="/ngo-home/:id/meeting-status" element={<Meeting_Status_NGO/>}></Route>
-          <Route path="/ngo-home/:id/meeting-status-details/:meetingId" element={<Meeting_Status_Details/>}></Route>
-       </>)}
+          {/* NGO PROTECTED ROUTES */}
+          <Route path="/ngo-home/:id" element={<ProtectedRoute allowedRole="NGO"><Ngo_Home /></ProtectedRoute>} />
+          <Route path="/ngo-home/:id/insert-child" element={<ProtectedRoute allowedRole="NGO"><InsertChildren /></ProtectedRoute>} />
+          <Route path="/ngo-home/:id/view-children" element={<ProtectedRoute allowedRole="NGO"><ViewChildren /></ProtectedRoute>} />
+          <Route path="/ngo-home/:id/child-details/:childId" element={<ProtectedRoute allowedRole="NGO"><ViewChildDetails /></ProtectedRoute>} />
+          <Route path="/ngo-home/:id/profile" element={<ProtectedRoute allowedRole="NGO"><NgoProfile /></ProtectedRoute>} />
+          <Route path="/ngo-home/:id/profile/edit" element={<ProtectedRoute allowedRole="NGO"><EditNgoProfile /></ProtectedRoute>} />
+          <Route path="/ngo-home/:id/adoption-request/:childId" element={<ProtectedRoute allowedRole="NGO"><AdoptionConfirmationPage /></ProtectedRoute>} />
+          <Route path="/ngo-home/:id/adoptions" element={<ProtectedRoute allowedRole="NGO"><AdoptionHistory_NGO /></ProtectedRoute>} />
+          <Route path="/ngo-home/:id/adoption-history-details/:requestId" element={<ProtectedRoute allowedRole="NGO"><AdoptionHistoryDetails_NGO /></ProtectedRoute>} />
+          <Route path="/ngo-home/:id/pending-requests" element={<ProtectedRoute allowedRole="NGO"><PendingRequests_NGO /></ProtectedRoute>} />
+          <Route path="/ngo-home/:id/pending-requests/:meetingId" element={<ProtectedRoute allowedRole="NGO"><PendingRequestDetails_NGO /></ProtectedRoute>} />
+          <Route path="/ngo-home/:id/meeting-status" element={<ProtectedRoute allowedRole="NGO"><Meeting_Status_NGO /></ProtectedRoute>} />
+          <Route path="/ngo-home/:id/meeting-status-details/:meetingId" element={<ProtectedRoute allowedRole="NGO"><Meeting_Status_Details /></ProtectedRoute>} />
 
-      
+          {/* ADOPTER PROTECTED ROUTES */}
+          <Route path="/adopter-home/:id" element={<ProtectedRoute allowedRole="ADOPTER"><Adopter_Home /></ProtectedRoute>} />
+          <Route path="/adopter-home/:id/details" element={<ProtectedRoute allowedRole="ADOPTER"><NgoDetails /></ProtectedRoute>} />
+          <Route path="/adopter-home/:id/parenting-guide" element={<ProtectedRoute allowedRole="ADOPTER"><Parenting_guide /></ProtectedRoute>} />
+          <Route path="/adopter-home/:id/profile" element={<ProtectedRoute allowedRole="ADOPTER"><AdopterProfile /></ProtectedRoute>} />
+          <Route path="/adopter-home/:id/profile/edit" element={<ProtectedRoute allowedRole="ADOPTER"><EditAdopterProfile /></ProtectedRoute>} />
+          <Route path="/adopter/:adopterId/meetings/:meetingId" element={<ProtectedRoute allowedRole="ADOPTER"><ViewMeeting /></ProtectedRoute>} />
+          <Route path="/adopter/:adopterId/meetings" element={<ProtectedRoute allowedRole="ADOPTER"><MeetingHistory /></ProtectedRoute>} />
+          <Route path="/adopter/:adopterId/adoption-history" element={<ProtectedRoute allowedRole="ADOPTER"><Adopter_History /></ProtectedRoute>} />
+          <Route path="/adopter/:adopterId/adoption-history/:childId" element={<ProtectedRoute allowedRole="ADOPTER"><Adopter_History_Details /></ProtectedRoute>} />
+       </>
+      )}
+      {/* ADMIN ROUTES */}
       <Route path="/admin/login" element={<Admin_Login/>}></Route>
       <Route path="/admin/home" element={<Admin_Home/>}></Route>
 
