@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import { useEffect, useState } from "react";
 import UpdateChildren from "./UpdateChildren";
 import { useNavigate } from "react-router-dom";
@@ -15,7 +16,7 @@ function ViewChildren() {
       try {
         const ngoData = JSON.parse(localStorage.getItem("ngo"));
         const ngoId = ngoData?._id || ngoData?.id;
-        const res = await fetch(`/api/children/ngo/${ngoId}`);
+        const res = await mainFetch(`/api/children/ngo/${ngoId}`);
 
         if (!res.ok) throw new Error("Failed to fetch children");
         const data = await res.json();
