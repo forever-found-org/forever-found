@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
@@ -18,7 +19,7 @@ function Meeting_Status_Details() {
   useEffect(() => {
     const fetchMeeting = async () => {
       try {
-        const res = await fetch(`http://localhost:5000/api/meetings/${meetingId}`);
+        const res = await mainFetch(`http://localhost:5000/api/meetings/${meetingId}`);
         if (!res.ok) throw new Error("Failed to fetch meeting details");
         const data = await res.json();
 
