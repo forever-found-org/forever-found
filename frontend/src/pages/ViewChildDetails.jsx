@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
@@ -13,7 +14,7 @@ function ViewChildDetails() {
   useEffect(() => {
     const fetchChild = async () => {
       try {
-        const res = await fetch(`/api/children/${childId}`);
+        const res = await mainFetch(`/api/children/${childId}`);
 
         if (!res.ok) throw new Error("Failed to fetch child");
 
