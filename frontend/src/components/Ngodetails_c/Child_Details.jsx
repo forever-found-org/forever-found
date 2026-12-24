@@ -1,3 +1,4 @@
+import { mainFetch } from "../../securitymiddlewares/mainFetch";
 import { useEffect, useState } from "react";
 
 function Child_Details({ childId, onClose }) {
@@ -12,7 +13,7 @@ function Child_Details({ childId, onClose }) {
     const fetchChildDetails = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`http://localhost:5000/api/children/${childId}/details`);
+        const res = await mainFetch(`http://localhost:5000/api/children/${childId}/details`);
         if (!res.ok) throw new Error("Failed to fetch child details");
         const data = await res.json();
         setChild(data.child);
