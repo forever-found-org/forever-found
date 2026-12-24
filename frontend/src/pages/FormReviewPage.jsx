@@ -48,7 +48,9 @@ function FormReviewPage() {
         return;
       }
 
-      navigate(`/review-signup-form/verify/adopter/${result.adopterId}`);
+      navigate(`/review-signup-form/verify/adopter/${result.adopterId}`, {
+        state: { email: formData.email },
+      });
       window.scrollTo(0, 0);
     } catch (err) {
       console.error(err);
@@ -117,7 +119,9 @@ function FormReviewPage() {
         return;
       }
 
-      navigate(`/review-signup-form/verify/ngos/${result.ngoId}`);
+      navigate(`/review-signup-form/verify/ngos/${result.ngoId}`, {
+        state: { email: formData.email },
+      });
       window.scrollTo(0, 0);
     } catch (err) {
       console.error("NGO Signup Error:", err);
