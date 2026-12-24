@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import MainLayout from "../components/Common_Components/MainLayout";
@@ -10,7 +11,7 @@ function NgoDetails() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch(`http://localhost:5000/api/ngos/${id}`)
+    mainFetch(`http://localhost:5000/api/ngos/${id}`)
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch NGO details");
         return res.json();
