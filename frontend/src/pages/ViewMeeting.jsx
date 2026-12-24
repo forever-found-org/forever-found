@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
@@ -14,7 +15,7 @@ function ViewMeeting() {
   useEffect(() => {
     async function fetchMeetingDetails() {
       try {
-        const res = await fetch(`http://localhost:5000/api/meetings/${meetingId}`);
+        const res = await mainFetch(`http://localhost:5000/api/meetings/${meetingId}`);
         if (!res.ok) throw new Error("Failed to fetch meeting details");
         const data = await res.json();
         setMeeting(data);
@@ -62,7 +63,7 @@ function ViewMeeting() {
     setCancelling(true);
 
     try {
-      const res = await fetch(
+      const res = await mainFetch(
         `http://localhost:5000/api/meetings/${meetingId}/cancel`,
         { method: "PATCH", headers: { "Content-Type": "application/json" } }
       );
@@ -85,7 +86,7 @@ function ViewMeeting() {
     }
 
     try {
-      const res = await fetch(`http://localhost:5000/api/meetings/${meetingId}/fix`, {
+      const res = await mainFetch(`http://localhost:5000/api/meetings/${meetingId}/fix`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
