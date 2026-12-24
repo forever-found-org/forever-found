@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
@@ -12,7 +13,7 @@ function MeetingHistory() {
   useEffect(() => {
     async function fetchMeetings() {
       try {
-        const res = await fetch(
+        const res = await mainFetch(
           `http://localhost:5000/api/meetings/adopter/${adopterId}`
         );
         if (!res.ok) throw new Error("Failed to fetch meeting history");
