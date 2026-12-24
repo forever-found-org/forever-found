@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
@@ -11,7 +12,7 @@ export default function AdopterProfile() {
   useEffect(() => {
     async function fetchAdopter() {
       try {
-        const res = await fetch(`http://localhost:5000/api/adopter/${id}`);
+        const res = await mainFetch(`http://localhost:5000/api/adopter/${id}`);
         if (!res.ok) throw new Error("Failed to fetch adopter details");
         const data = await res.json();
         setAdopter(data);
