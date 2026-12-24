@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
@@ -11,7 +12,7 @@ function Adopter_History() {
   useEffect(() => {
     async function fetchAdoptions() {
       try {
-        const res = await fetch(
+        const res = await mainFetch(
           `http://localhost:5000/api/adopter/${adopterId}/adoption-history`
         );
 
