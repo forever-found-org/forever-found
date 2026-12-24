@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import { useParams, useNavigate } from "react-router-dom";
 import { useState } from "react";
 
@@ -123,7 +124,7 @@ function AdoptionConfirmationPage() {
         formData.append("followUpUndertaking", externalData.followUpUndertaking);
       }
 
-      const res = await fetch("/api/ngos/adoption-request/create", {
+      const res = await mainFetch("/api/ngos/adoption-request/create", {
         method: "POST",
         body: formData,
       });
