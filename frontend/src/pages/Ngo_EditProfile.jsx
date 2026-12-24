@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
@@ -27,7 +28,7 @@ export default function EditNgoProfile() {
   useEffect(() => {
     async function fetchNgo() {
       try {
-        const res = await fetch(`http://localhost:5000/api/ngos/${id}`);
+        const res = await mainFetch(`http://localhost:5000/api/ngos/${id}`);
         if (!res.ok) throw new Error("Failed to fetch NGO details");
         const data = await res.json();
         setNgo(data);
@@ -137,7 +138,7 @@ export default function EditNgoProfile() {
         }
       });
 
-      const res = await fetch(`http://localhost:5000/api/ngos/${id}`, {
+      const res = await mainFetch(`http://localhost:5000/api/ngos/${id}`, {
         method: "PUT",
         body: payload,
       });
