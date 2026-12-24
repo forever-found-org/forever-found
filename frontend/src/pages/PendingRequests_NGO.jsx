@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -12,7 +13,7 @@ function PendingRequests_NGO() {
   useEffect(() => {
     const fetchMeetings = async () => {
       try {
-        const res = await fetch(
+        const res = await mainFetch(
           `http://localhost:5000/api/meetings/ngo/${ngoId}/pending`
         );
         const data = await res.json();
