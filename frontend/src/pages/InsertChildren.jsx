@@ -1,3 +1,4 @@
+import { mainFetch } from "../securitymiddlewares/mainFetch";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Validator from "../components/InsertChild/Validator";
@@ -87,7 +88,7 @@ function InsertChildren() {
         }
       });
 
-      const res = await fetch("/api/children/create", {
+      const res = await mainFetch("/api/children/create", {
         method: "POST",
         body: submitData,
       });
