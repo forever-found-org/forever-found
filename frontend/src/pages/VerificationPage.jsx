@@ -1,104 +1,74 @@
-
-import { mainFetch } from "../securitymiddlewares/mainFetch";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 
 function VerificationPage() {
-  const { userType, id } = useParams();
+  const { userType } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [loading, setLoading] = useState(true);
   const [emailVerified, setEmailVerified] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(location.state?.email || "");
   const [message, setMessage] = useState("");
-  const [canResend, setCanResend] = useState(false);
+  const [canResend, setCanResend] = useState(true);
   const [resendLoading, setResendLoading] = useState(false);
   const [resendMessage, setResendMessage] = useState("");
 
   const verificationStarted = useRef(false);
+  const token = new URLSearchParams(location.search).get("token");
 
-  const queryParams = new URLSearchParams(location.search);
-  const token = queryParams.get("token");
-
-  // Verify token and then fetch the latest account status
+  // The verification link is public. The backend validates the raw token
+  // against its stored hash and expiry; no authenticated profile request is needed.
   useEffect(() => {
     if (verificationStarted.current) return;
-
     verificationStarted.current = true;
 
     const checkVerification = async () => {
       try {
-        let verificationError = "";
-
-        if (token) {
-          const verifyRes = await fetch(
-            `http://localhost:5000/api/${userType}/verify-email/${token}`
-          );
-
-          const verifyData = await verifyRes.json();
-
-          if (verifyRes.ok) {
-            window.history.replaceState(
-              {},
-              document.title,
-              location.pathname
-            );
-          } else {
-            verificationError =
-              verifyData.message || "Verification failed";
-          }
+        if (!token) {
+          setMessage("Please check your inbox and click the verification link.");
+          return;
         }
 
-        // Fetch account details after verification attempt
-        const statusRes = await mainFetch(
-          `http://localhost:5000/api/${userType}/${id}`
+        const verifyRes = await fetch(
+          `http://localhost:5000/api/${userType}/verify-email/${encodeURIComponent(token)}`
         );
+        const verifyData = await verifyRes.json();
 
-        const statusData = await statusRes.json();
-
-        if (!statusRes.ok) {
-          throw new Error("Failed to load verification status");
-        }
-
-        setEmail(statusData.email || "");
-
-        const verified = statusData.emailVerified === true;
-
-        setEmailVerified(verified);
-
-        if (verified) {
-          setMessage("");
-          setCanResend(false);
-
-          window.history.replaceState(
-            {},
-            document.title,
-            location.pathname
-          );
-        } else {
+        if (!verifyRes.ok) {
           setMessage(
-            verificationError ||
-              "Please verify your email to continue."
+            verifyData.message || "This verification link is invalid or has expired."
           );
-
-          setCanResend(true);
+          return;
         }
-      } catch (err) {
-        console.error("EMAIL VERIFICATION ERROR:", err);
-        setMessage(err.message || "Failed to verify email");
+
+        setEmailVerified(true);
+        setCanResend(false);
+        setMessage("");
+
+        // Remove the one-time token from the address bar after successful use.
+        navigate(location.pathname, {
+          replace: true,
+          state: location.state,
+        });
+      } catch (error) {
+        console.error("EMAIL VERIFICATION ERROR:", error);
+        setMessage("Unable to connect to the server. Please try again.");
       } finally {
         setLoading(false);
       }
     };
 
     checkVerification();
-  }, [token, userType, id, location.pathname]);
+  }, [token, userType, location.pathname, location.state, navigate]);
 
-  // Resend verification email
+  // Resend requests are public. The backend enforces account eligibility,
+  // active-token validity, and the 60-second cooldown.
   const handleResendVerification = async () => {
-    if (!email) {
-      setResendMessage("Email address could not be loaded.");
+    const normalizedEmail = email.trim();
+
+    if (!normalizedEmail) {
+      setResendMessage("Enter the email address used during registration.");
       return;
     }
 
@@ -113,23 +83,18 @@ function VerificationPage() {
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ email }),
+          body: JSON.stringify({ email: normalizedEmail }),
         }
       );
 
       const data = await res.json();
+      setResendMessage(data.message || "Unable to process the request.");
 
-      if (!res.ok) {
-        setResendMessage(
-          data.message || "Unable to resend verification email."
-        );
-        return;
-      }
-
-      setResendMessage(data.message);
-
-      // Hide the button if a new email was successfully sent
-      if (data.message?.toLowerCase().includes("sent successfully")) {
+      if (
+        res.ok &&
+        (data.message?.toLowerCase().includes("sent successfully") ||
+          data.message?.toLowerCase().includes("still active"))
+      ) {
         setCanResend(false);
       }
     } catch (error) {
@@ -140,33 +105,29 @@ function VerificationPage() {
     }
   };
 
-  // Auto redirect after successful verification
   useEffect(() => {
-    if (emailVerified) {
-      const timer = setTimeout(() => {
-        navigate(
-          userType === "adopter"
-            ? "/review-signup-form/adopter-acknowledgement"
-            : "/review-signup-form/ngo-acknowledgement"
-        );
-      }, 10000);
+    if (!emailVerified) return;
 
-      return () => clearTimeout(timer);
-    }
+    const timer = setTimeout(() => {
+      navigate(
+        userType === "adopter"
+          ? "/review-signup-form/adopter-acknowledgement"
+          : "/review-signup-form/ngo-acknowledgement"
+      );
+    }, 10000);
+
+    return () => clearTimeout(timer);
   }, [emailVerified, userType, navigate]);
 
   if (loading) {
     return (
-      <p className="text-center mt-20 text-gray-600">
-        Loading...
-      </p>
+      <p className="text-center mt-20 text-gray-600">Loading...</p>
     );
   }
 
   return (
     <div className="min-h-screen bg-[#fff0e5] font-serif flex items-center justify-center px-4">
       <div className="w-full max-w-xl bg-[#fffdfc] border rounded-xl shadow-lg p-6">
-
         <h2 className="text-2xl font-bold text-center uppercase tracking-wide mb-2">
           Account Verification
         </h2>
@@ -174,7 +135,7 @@ function VerificationPage() {
         <p className="text-center text-gray-600 mb-6">
           Verify your email to continue as{" "}
           <span className="font-semibold capitalize">
-            {userType}
+            {userType === "ngos" ? "NGO" : userType}
           </span>
         </p>
 
@@ -187,23 +148,32 @@ function VerificationPage() {
         </Section>
 
         {message && (
-          <p className="text-center mt-4 text-sm text-red-600">
-            {message}
-          </p>
+          <p className="text-center mt-4 text-sm text-red-600">{message}</p>
         )}
 
         {!emailVerified && canResend && (
-          <div className="mt-5 text-center">
-            <button
-              type="button"
-              onClick={handleResendVerification}
-              disabled={resendLoading || !email}
-              className="bg-[#8b4513] hover:bg-[#6f3510] text-white font-semibold px-6 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {resendLoading
-                ? "Sending..."
-                : "Resend Verification Email"}
-            </button>
+          <div className="mt-5">
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              Registered email address
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="Enter your registered email"
+              className="w-full border rounded-lg px-3 py-2 mb-3"
+            />
+
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={resendLoading || !email.trim()}
+                className="bg-[#8b4513] hover:bg-[#6f3510] text-white font-semibold px-6 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {resendLoading ? "Sending..." : "Resend Verification Email"}
+              </button>
+            </div>
 
             {resendMessage && (
               <p className="mt-3 text-sm text-center text-gray-700">
@@ -218,13 +188,11 @@ function VerificationPage() {
             <p className="text-green-700 font-semibold">
               🎉 Verification Complete!
             </p>
-
             <p className="text-sm text-gray-600 mt-1">
               Your profile is now pending admin approval.
               <br />
               Login will be enabled after approval.
             </p>
-
             <p className="text-xs text-gray-500 mt-3">
               You will be automatically redirected in a few seconds...
             </p>
