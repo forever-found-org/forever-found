@@ -1,3 +1,4 @@
+import { mainFetch } from "../../securitymiddlewares/mainFetch";
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import ChildCard from "./Childcard";
@@ -19,7 +20,7 @@ function Preferences() {
   // Fetch filtered children
   const handleFindMatch = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/children/match", {
+      const response = await mainFetch("http://localhost:5000/api/children/match", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ngoId, gender, ageGroup }),
@@ -61,7 +62,7 @@ function Preferences() {
   try {
     setSubmitStatus({ type: "loading" });
 
-    const response = await fetch("http://localhost:5000/api/meetings", {
+    const response = await mainFetch("http://localhost:5000/api/meetings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
